@@ -82,6 +82,20 @@ async def main():
     r=await pg.evaluate("()=>{const v=__ev(\"(()=>{const v=new Vehicle(buildChassis(GAME.car.bi,simOpts()),specOf(GAME.car.bi),RANCH.world);v.setAssists('sim');v.place([...GAME.car.p],0);for(let i=0;i<240;i++)v.step(1/120,{steer:0,thr:0,brk:0,hb:1});return v;})()\");return [!!v._h7,!!v.sim,v.wheels.filter(w=>w.xs>0).length>=3]}"); ok('Sim drives on the new truck physics',all(r),r)
     await pg.evaluate("()=>{__ev(\"MENU.tab='settings';openMenu(false)\");[...document.querySelectorAll('#sHand button')].find(b=>b.textContent==='Off').click()}"); r=await pg.evaluate("()=>[__ev('HCHAND.on'),localStorage.getItem('hollow:hand')]"); ok('Rollover help turns off, and is remembered',r==[False,'0'],r)
     await pg.evaluate("()=>{[...document.querySelectorAll('#sHand button')].find(b=>b.textContent==='On').click();__ev('closeMenu()')}"); ok('... and on again',await pg.evaluate("()=>__ev('HCHAND.on')"))
+    # ---------- lighter work for the phone and the laptop (11)
+    ok('the two old truck models are out of the file','window.LR_TRUCK=' not in open(PAGE,encoding='utf8').read() and 'window.ML_SUVB=' not in open(PAGE,encoding='utf8').read())
+    r=await pg.evaluate("()=>[__ev('GAME.car.bi>=0&&!!hcLow(GAME.car.bi)'),__ev('!!MLR.other&&!!hcLow(MLR.other.bi)')]"); 
+    for i in range(40):
+        if all(r): break
+        await asyncio.sleep(1); r=await pg.evaluate("()=>[__ev('GAME.car.bi>=0&&!!hcLow(GAME.car.bi)'),__ev('!!MLR.other&&!!hcLow(MLR.other.bi)')]")
+    ok('both SUVs have their detailed models, the parked one too',all(r),r)
+    for i in range(40):
+        r=await pg.evaluate("()=>__ev('typeof tuftOn===\"function\"&&P_TUFT?!!P_TUFT.ready:null')")
+        if r: break
+        await asyncio.sleep(1)
+    ok("the grass has its own lighter shader and it's ready",r is True,r)
+    r=json.loads(await pg.evaluate("""()=>__ev(`(()=>{const S=[RESO.hz,RESO.scale,HCSELF.step,APP.fps,GAME.hold,RESO.enabled];GAME.hold=false;RESO.enabled=true;RESO.hz=60;const o=[];const run=(f,sc,st,g,n)=>{APP.fps=f;RESO.scale=sc;HCSELF.step=st;RESO.gpuSm=g;for(let i=0;i<n*10;i++){APP.t+=.1;hcBeat(.1);}o.push(Math.round(RESO.hz/fpsDivisor()));};run(60,.6,0,11,10);run(44,RESO.min,3,22,10);run(30,.68,3,8,40);HCBEAT.x=0;HCBEAT.t=0;[RESO.hz,RESO.scale,HCSELF.step,APP.fps,GAME.hold,RESO.enabled]=S;return JSON.stringify(o);})()`)""")); ok("a phone that can't hold 60 settles on an even 30, and goes back when it can",r==[60,30,60],r)
+    r=await pg.evaluate("()=>{const e=document.getElementById('sSpeed');return [!!e,typeof __ev('hcSpeedTest'),document.querySelectorAll('#hcst').length]}"); ok('Settings has the speed test',r==[True,'function',0],r)
     # ---------- saves
     r=await pg.evaluate("()=>__ev(\"DEV_T.all=1.5;devSave();TUNE['suv|a|b']={x:1};saveTune();const q=[localStorage.getItem('hollow:rt-grip'),localStorage.getItem('hollow:rt-tune')];DEV_T.all=2;devSave();delete TUNE['suv|a|b'];saveTune();q\")"); r=[str(x) for x in r]; ok('traction and engine tunes have their own places to be saved','1.5' in r[0] and 'suv|a|b' in r[1] and '1.5' not in r[1],r)
     ok('no page errors, sideways',not pg.errs,pg.errs); await c.close()

@@ -4,7 +4,7 @@ An off-road driving game that runs in a phone's browser. Two trucks, one valley,
 
 This is an open experiment in how much detail a phone can carry: soil that packs, ruts and turns to mud, water that ripples because something moved it, and a truck with real weight on every wheel.
 
-**To play:** download `game/Redline-County-Hollow-Creek-10.html` and open it in Chrome.
+**To play:** download `game/Redline-County-Hollow-Creek-11.html` and open it in Chrome.
 
 Designed and test-driven by **Noise Productions**. The code was written by Claude. The driving physics came from Claude Fable and Opus with Noise Productions testing every step, and a lot of real mud, ice and race-track driving went into it.
 
@@ -16,6 +16,7 @@ Designed and test-driven by **Noise Productions**. The code was written by Claud
 - **Things to Do** (tap the little map, then MENU): the Creek Loop lap, the bog, the pull test, three trails, a rescue, top speed on the salt, the timed climb up the Great Dune, and more.
 - **Four driving levels:** Kids, Middle, Realistic, and Sim, which adds tyre pressure, weather, brakes that fade and ground that can trip a sliding truck.
 - **Switches in Settings:** slow motion on jumps, the jump camera, and rollover help.
+- **Speed test** (Settings): about 30 seconds, then one card that says what your phone or laptop can do.
 - **Cameras:** chase, hood, cockpit, drones, roadside, Film and Cinema 2.
 
 ## Don't touch
@@ -49,16 +50,18 @@ These are the owner's own calls. Don't "fix" any of them unless he asks.
 | 8 | Speed: wasted work taken out, same look and driving |
 | 9 | Repairs: BAY works upright, your truck stays the one you picked, the map lists only places that exist |
 | 10 | Sim gets the new truck physics; rollover help has a switch; the bush plane and the paved road are gone, and the file is 4.5 MB smaller |
+| 11 | Speed for the phone and the laptop, same look and driving: grass has its own light shader, 1,158 lamps from the old town that lit the empty fields are gone, two old hidden truck models are out (8.4 MB), and slow phones settle on an even 30. Settings has a speed test |
 
-Versions 1 to 9 are in `older/`, each one playable.
+Versions 1 to 10 are in `older/`, each one playable.
 
 **Never built:** points for jumps.
 
 ## For whoever works on it next
 
-- **`build/`** makes the game. Run `python3 build.py`. It starts from the last big-map version in `build/base/` and applies the `b1` to `b22` files in number order. Each change must match the old text exactly, or the build stops and says so. It also makes `test.html`, the same game with hooks for testing.
+- **`build/`** makes the game. Run `python3 build.py`. It starts from the last big-map version in `build/base/` and applies the `b1` to `b23` files in number order. Each change must match the old text exactly, or the build stops and says so. It also makes `test.html`, the same game with hooks for testing.
 - **`checks/check.py`** plays the game in a phone-sized browser and prints FAIL if something it knows about has changed. Run it before anything goes out. It needs Python, Playwright and Chrome.
 - **`checks/`** also has `levels.py` (cornering, braking, flicks and jumps on any driving level), `same.py` (do two versions drive exactly alike?), `climb.py` (can both trucks still reach the summit?), `phys.py`, `haz.py`, `eq.py`, `air.py` and `film.py`.
+- **`build/truck_order.c`** worked out which of the trucks' triangles show most, so the game draws those first. Its result is `truck_order.json`.
 - **`reviews/`** has the speed review of version 7 and the software review of version 8.
 - The computer that ran these checks had no graphics chip. Frame rate, sound and feel can only be judged on a real phone.
 
