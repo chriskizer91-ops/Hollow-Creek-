@@ -19,7 +19,7 @@ exports.open=async({W=1920,H=864,quality='ultra',log=()=>{},page=PAGE}={})=>{
   await p.evaluate(()=>document.getElementById('mlGo').click());await wait(1500);
   for(let i=0;i<300;i++){try{if(await p.evaluate(()=>{const l=__ml.land();return !!(l.soil&&l.at)||!!l.no;}))break;}catch(e){}await wait(500);}
   await ev("GAME.hold=true;SET.file=f=>fetch('https://set.files/'+f).then(r=>{if(!r.ok)throw Error('no file '+f);return r.arrayBuffer();});SET.WH=["+W+","+H+"];1");
-  await ev("(async()=>{if(SET.ready)await SET.ready();})()");
+  await ev("SET.ready().then(()=>1)");
   return {page:p,ev,W,H,save:async f=>{const s=await ev('SET.png()');fs.mkdirSync(path.dirname(path.resolve(f)),{recursive:true});fs.writeFileSync(f,Buffer.from(s,'base64'));return f;},close:()=>b.close(),pid:b.process?b.process()?.pid:0};};
 if(require.main===module&&process.argv[2]==='serve')(async()=>{const [,,,port=7020,W=960,H=432]=process.argv,LOG=[],log=s=>LOG.push(s);let f=await exports.open({W:+W,H:+H,log});
   http.createServer((q,r)=>{let d='';q.on('data',x=>d+=x);q.on('end',async()=>{const t=Date.now(),a=decodeURIComponent((q.url.split('?')[1]||'').split('&')[0]);let o;
