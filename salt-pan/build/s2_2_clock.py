@@ -56,3 +56,6 @@ def apply(r,S):
     r('setDetail,applyTod,TOUCH,','setDetail,TOUCH,')
     # after a jump in time or place the mirror box round the truck is drawn whole, all six sides, or half of it still shows the hour before
     r("if (S.probePos && (this.frameN % (Q.probeEvery || 1) === 0 || this.probeFilled < 1)) this.probePass(S);","if (S.probePos && S.cut) {this.probeFace = 0; for (let i = 0; i < 6; i++) this.probePass(S);} else if (S.probePos && (this.frameN % (Q.probeEvery || 1) === 0 || this.probeFilled < 1)) this.probePass(S);")
+    # the six times of day on the title: two rows of three
+    r("#mlTitle #hcClock button:last-child{border-right-width:1px}\n","#mlTitle #hcClock button:nth-child(3n){border-right-width:1px}#mlTitle #hcClock button:nth-child(-n+3){border-bottom-width:0}\n")
+    r("#mlTitle #hcClock button{font-size:11.5px}","#mlTitle #hcClock button{font-size:11.5px;height:calc(var(--unit) * .74)}")

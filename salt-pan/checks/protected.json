@@ -1,0 +1,124 @@
+{
+ "traction starts at 200%": 2,
+ "traction steps": [
+  1,
+  1.5,
+  2
+ ],
+ "Rock & Mud: weight, height of its weight, wheelbase": [
+  2530,
+  0.982,
+  2.89
+ ],
+ "Rock & Mud: springs and shocks": {
+  "rest": 0.33363854895104894,
+  "travel": 0.33363854895104894,
+  "kF": 40385.86046511628,
+  "kR": 44057.3023255814,
+  "cbF": 3752.6787943313807,
+  "crF": 5799.594500330315,
+  "cbR": 3752.6787943313807,
+  "crR": 5799.594500330315,
+  "arbF": 18000,
+  "arbR": 3000
+ },
+ "Rock & Mud: engine": [
+  2175,
+  2618,
+  6900,
+  4.1,
+  [
+   2.76,
+   1.57,
+   1,
+   0.72
+  ]
+ ],
+ "Rock & Mud: every other number of its chassis": "6300aa20 (2247 letters)",
+ "Stock SUV: weight, height of its weight, wheelbase": [
+  2180,
+  0.74,
+  2.89
+ ],
+ "Stock SUV: springs and shocks": {
+  "rest": 0.21983806818181817,
+  "travel": 0.20983806818181816,
+  "kF": 44613.95348837209,
+  "kR": 48669.767441860466,
+  "cbF": 2712.0412804706243,
+  "crF": 4191.336524363692,
+  "cbR": 2712.0412804706243,
+  "crR": 4191.336524363692,
+  "arbF": 36000,
+  "arbR": 6000
+ },
+ "Stock SUV: engine": [
+  294,
+  407,
+  5900,
+  3.73,
+  [
+   4.17,
+   2.34,
+   1.52,
+   1.14,
+   0.87,
+   0.69
+  ]
+ ],
+ "Stock SUV: every other number of its chassis": "39a38db8 (2236 letters)",
+ "tyre grip on each ground": [
+  {
+   "strip": 0.12,
+   "salt": 0.12,
+   "concrete": 0,
+   "asphalt": 0,
+   "rock": 0.1,
+   "dirt": 0.5,
+   "trail": 0.4,
+   "grass": 0.5,
+   "gravel": 0.7,
+   "ruts": 0.8,
+   "mud": 1,
+   "sand": 1,
+   "water": 0.7
+  },
+  {
+   "strip": 0.69,
+   "salt": 0.69,
+   "concrete": 0.76,
+   "asphalt": 0.76,
+   "rock": 0.82,
+   "dirt": 0.78,
+   "trail": 0.78,
+   "grass": 0.77,
+   "gravel": 0.82,
+   "sand": 0.9,
+   "ruts": 0.96,
+   "mud": 1,
+   "water": 1
+  }
+ ],
+ "where the engines drown (air intakes)": {
+  "stock": [
+   1.9,
+   1.05,
+   0.5,
+   0.74
+  ],
+  "crawler": [
+   0.25,
+   2.05,
+   1,
+   0.982
+  ]
+ },
+ "code: the truck, step by step": "4859aa38 (15735 letters)",
+ "code: the tyres": "d961214 (581 letters)",
+ "code: the wheels": "761c424e (851 letters)",
+ "code: a truck's weight and size": "5ce011dc (208 letters)",
+ "code: the soil under a tyre": "329c341a (3383 letters)",
+ "code: skipping on water": "393d92a9 (2405 letters)",
+ "code: slow motion": "661866dd (843 letters)",
+ "code: filling ruts": "e7b0a617 (259 letters)"
+}
