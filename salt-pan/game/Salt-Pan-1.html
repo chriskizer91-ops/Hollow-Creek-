@@ -5223,6 +5223,13 @@ uniform vec3 uOrg;uniform vec4 uCourse;
 /* (times the Dev look's Glow: the signs, the lit windows and the lamps' own faces, for a phone held up bright) */
 uniform float uGlowK;
 #define EMK (5.*uGlowK)
+#ifdef TRUCK
+#define TYRE_WET .70
+#define AMB_ lnAmb
+#else
+#define TYRE_WET .49
+#define AMB_ ambient
+#endif
 float sat(float x){return clamp(x,0.,1.);}
 float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
@@ -5389,6 +5396,62 @@ layout(location=0) out vec4 oCol;
 #ifndef PROBE
 layout(location=1) out vec4 oNrm;layout(location=2) out vec2 oVel;
 #endif
+#ifdef TRUCK
+/* ================= SALT PAN: THE TRUCK'S FINISH =================
+   (from the film: lantern-engine, drive/parts/lens.js) paint with flakes under a clear coat that mirrors the sky and the bright line of the horizon, lamps
+   with a bowl and a bulb in them, red lamps with prisms, black plastic with a skin, rubber that shines when it is wet. Only trucks are painted with it: the
+   ground's part of the shader is left out */
+uniform mat4 uM;uniform vec4 uFloor,uCoatGl;uniform vec3 uCoatGc;uniform vec2 uFin;   /* the floor under the truck; the blue in the fresh mud, wheel by wheel; its light; body, lamps */
+vec3 lnN0=vec3(0.);float lnK=1.;
+/* how strongly a lamp shines along a line that leaves it c=cos(angle) from straight ahead */
+float beamK(float c){c=max(c,0.);return .05+.45*pow(c,5.)+4.*pow(c,36.)+30.*pow(c,420.);}
+/* which lamp of the front is this dot part of: middle (z,y), half its size, 0 round with a mirror bowl, 1 a pod of nine small ones */
+vec4 lampAt(vec3 p){float z=abs(p.z);if(p.y>2.1)return vec4(z<.33?.17:.5,2.22,.044,1.);if(p.x>2.5)return vec4(.6,.942,.040,1.);if(p.x>2.2)return vec4(z<.64?.565:.715,1.185,.050,0.);return vec4(.853,1.487,.047,0.);}
+/* what a shiny place sees in direction R: the sky above, below it the floor where the line really meets it, darker under the truck itself */
+vec3 lnEnv(vec3 R,vec3 P,float rough){vec3 d=R;float oc=1.;if(R.y<-.015){float t=min((P.y-uFloor.w)/-R.y,90.);vec3 h=P+R*t;d=normalize(h-uFloor.xyz+vec3(0.,1e-3,0.));oc=carOcc(vec3(h.x,uFloor.w+.04,h.z));}
+  vec3 b=textureLod(uProbe,d,rough*uProbeLod).rgb*mix(.18,1.,oc);float k=smoothstep(-.01,.03,R.y)*(1.-smoothstep(.16,.36,rough));if(k>0.)b=mix(b,skyDome(R,rough*7.+max(rough-.12,0.)*9.),k);return b;}
+/* metal flakes: always about a dot and a half wide on the screen, finer ones melting together as they get far */
+void lnPaint(vec3 pc,inout vec3 alb,inout vec3 N,vec3 V,inout float mt){float o=max(log2(max(gFP,1e-6)*1.3/.0007),0.);vec3 c=floor(vL/(.0007*exp2(floor(o)))),n=vec3(h13(c),h13(c+17.1),h13(c+31.7))-.5;
+  float NoV=max(dot(N,V),0.),y=lum(pc),e=pow(1.-NoV,1.6);lnN0=N;N=normalize(N+n*.11*pow(.60,o)*uDetail);mt=mix(.55,.28,sat(y*1.3));
+  alb=pc*mix(vec3(1.02,1.,.965),vec3(.90,.985,1.06),e*sat(y*1.6));alb*=1.-.35*e*(1.-sat(y*1.4));}
+void lnParts(int m,vec3 V,bool tyre,inout vec3 N,inout vec3 Ng,inout vec3 alb,inout vec3 emc,inout float spec,inout float shin,inout float metal,inout float clear,inout float clearR){
+  mat3 Mr=mat3(uM);float on=uLamps,z=abs(vL.z);
+  if(tyre){if(m==76||m==77||m==6){alb=vec3(.021,.0205,.020)*(.85+.3*vn3(vL*55.));spec=.12+.25*uFin.x;shin=4.;}}
+  else if(m==81||m==96||m==108||m==83||m==98||m==82||m==7||m==10){
+    vec3 Vl=normalize(transpose(Mr)*V);
+    if(m==81&&vL.x>1.&&(vL.x>2.2&&vL.y>1.1||vL.x<1.2)){
+      /* a mirror bowl cut in facets, with the bulb seen in it */
+      vec4 q=lampAt(vL);vec2 p=(vec2(z,vL.y)-q.xy)/q.z;float x0=vL.x>2.?2.268:1.032,xx=(vL.x-x0)/q.z,an=atan(p.y,p.x),r=length(p);float ca=(floor(an*2.8647890)+.5)/2.8647890,cr=(min(floor(r*3.),2.)+.5)/3.;vec2 c=vec2(cos(ca),sin(ca))*cr,w=mix(p,c*1.02,.62);
+      float sz=vL.z<0.?-1.:1.;vec3 nb=normalize(vec3(.62,-w.y,-w.x*sz)),B=vec3(.62,0.,0.),rf=reflect(-Vl,nb),tb=normalize(B-vec3(xx,p.y,p.x*sz));float g=max(dot(rf,tb),0.);r=min(r,.999);
+      emc=vec3(1.,.90,.72)*on*uFin.y*(.10*pow(g,3.)+2.2*pow(g,26.)+14.*pow(g,300.)+.35*beamK(Vl.x)+3.*smoothstep(.20,.05,length(vec2(xx-.45,r))));N=normalize(Mr*nb);alb=vec3(.86);metal=1.;spec=1.;shin=900.;clear=0.;}
+    else if(m==96){emc=vec3(1.,.95,.86)*on*uFin.y*(1.4+1.6*beamK(Vl.x));alb=vec3(.7,.62,.25);metal=0.;}
+    else if(m==108){
+      /* the lamps' front glasses. Round: upright ribs with a plain window in the middle. A pod: nine cups */
+      vec4 k=lampAt(vL);float sz=vL.z<0.?-1.:1.;vec2 p=(vec2(z,vL.y)-k.xy)/k.z,v2=vec2(Vl.z*sz,Vl.y);vec3 lc=k.w>.5?vec3(1.,.955,.88):vec3(1.,.90,.72);float fd=1.-smoothstep(.002,.007,gFP);
+      if(k.w<.5){float r=length(p),rb=fract(p.x*4.5+.5)-.5;vec2 t=vec2(rb*.55*fd,0.);if(r<.30)t*=.15;vec3 w=normalize(Vl+vec3(0.,t.y,t.x*sz));emc=lc*(beamK(w.x)*.5+beamK(Vl.x)*.5)*(.55+.45*cos(rb*6.28)*fd)*smoothstep(1.02,.90,r)*(.55+.6*exp(-r*r*2.6));N=normalize(N+Mr*vec3(0.,0.,rb*.35*fd*sz));alb=vec3(.10);}
+      else{float pt=vL.y>2.?.024:.020;vec2 q=vec2(z,vL.y)-k.xy,qq=q+v2/max(Vl.x,.3)*.004,id=clamp(floor(qq/pt+.5),-1.,1.),l=(qq-id*pt)/(pt*.5);float r=length(l),cup=mix(.7,smoothstep(1.04,.92,r),fd);vec2 o=v2/max(Vl.x,.25)*.55;emc=lc*cup*(beamK(Vl.x)*(.35+.65*(1.-min(r*r,1.)*.7))+.16*exp(-dot(l+o,l+o)*3.2)+.03);alb=vec3(.10*(1.-cup)+.03);}
+      emc*=on*uFin.y*3.;}
+    else if(m!=81){
+      /* red and amber lamps: a clear skin, a honeycomb of prisms under it, and lights at the back that move against it as you pass */
+      bool red=m==83||m==98||m==7;vec3 Nl=transpose(Mr)*Ng;bool back=abs(Nl.x)>.55;vec2 p=back?vec2(z,vL.y):vL.xy,v2=back?vec2(Vl.z*sign(vL.z),Vl.y)/max(abs(Vl.x),.3):Vl.xy/max(abs(Vl.z),.3);
+      vec2 d1=p-v2*.007,d2=p-v2*.022;float fd=1.-smoothstep(.0012,.005,gFP);
+      vec2 hq=d1*vec2(1.,1.1547)/.0062,hc=vec2(hq.x+hq.y*.5,hq.y),hf=abs(fract(hc)-.5);float hx=mix(.5,1.-smoothstep(.0,.5,max(hf.x,hf.y)),fd);
+      float br=red?uBrake:0.,E=0.,base=0.;vec3 lc=red?vec3(1.,.026,.010):vec3(1.,.36,.03),deep=red?vec3(.16,.003,.002):vec3(.30,.085,.006);
+      if(red&&vL.x<-2.1&&vL.y>1.1&&vL.y<1.5){vec2 c=back?vec2(.777,1.333):vec2(-2.27,1.333),hs=back?vec2(.080,.052):vec2(.065,.052),q=abs(d2-c)-hs;float sd=length(max(q,0.))+min(max(q.x,q.y),0.),wd=max(.0055,gFP*.8);
+        float tube=exp(-pow(abs(sd+.010)/wd,2.))*.0055/wd*1.3,halo=exp(-abs(sd+.010)/.018);vec2 g=(d2-c)/.0235,gi=clamp(floor(g+.5),vec2(-2.,-1.),vec2(2.,1.));float dt=length(g-gi);
+        E=on*(tube*2.1+halo*.30)+br*(tube*3.+mix(1.2,exp(-dt*dt*14.)*7.,fd)+exp(-dt*2.2)*1.1+.5);base=.05*on+.3*br;}
+      else{float g=(p.x-v2.x*.012)/.0165,dt=abs(fract(g)-.5);E=(on*(red?.9:1.)+br*3.)*(mix(.5,exp(-dt*dt*34.)*1.5,fd)+.28);base=.04*on;}
+      emc=lc*(E*mix(.72,1.35,hx)+base*hx)*(m==98?.12:1.);alb=deep*(.6+.9*hx);metal=0.;spec=.6;shin=60.;clear=1.;clearR=.02;}}
+  else{
+    if(vL.x>2.26&&vL.x<2.36&&vL.y>1.1&&length(vec2(min(abs(z-.565),abs(z-.715)),vL.y-1.185))<.021)emc=vec3(1.,.86,.62)*on*uFin.y*(3.+9.*sat((transpose(Mr)*V).x));   /* the bulb itself */
+    /* black plastic and black metal have a skin that shines a little: light from the bright water and the horizon shows their shape */
+    if(m==13||m==14||m==27||m==72||m==78||m==87||m==88||m==94||m==95||m==100||m==102||m==103||m==104){float g=vn3(vL*160.),d=1.-smoothstep(.02,.12,lum(alb)),b=uFin.x*(1.-metal);alb=mix(alb,max(alb,vec3(.052,.051,.052)*(.8+.4*g)),b*d);spec=mix(spec,max(spec,1.7),b);shin=mix(shin,max(shin,9.),b);lnK=1.+1.1*b;}
+    /* the steel bars and plates are powder coated: satin, a soft sheen */
+    if(m==103){clear*=mix(1.,.40,uFin.x);clearR=mix(clearR,max(clearR,.42),uFin.x);}
+    alb=max(alb,vec3(.018,.0182,.019));}}
+/* light from all round: what the mirror box round the truck sees in that direction, blurred to nothing but colour */
+vec3 lnAmb(Surf s){vec3 a=textureLod(uProbe,normalize(s.N+vec3(0.,.45,0.)),uProbeLod-.6).rgb;return mix(ambient(s),a*s.diff*s.ao*1.8*(1.+.8*uFin.x)*mix(1.9,1.,sat(lum(s.diff)*4.)),.85);}
+#endif
 void main(){
   /* (a degenerate normal, as on a few of the machines' part-built pieces, would be NaN, and one NaN pixel is a black
      screen once the TAA history has it) */
@@ -5444,9 +5507,13 @@ void main(){
     }
     /* metallic flake under a smooth clear coat: each flake turns the normal a little (faded out once a flake is
        smaller than a pixel); the coat reflects the world and catches the sun as a sharp glint */
+#ifdef TRUCK
+    lnPaint(pc,alb,N,V,metal);spec=.5;shin=20.;clear=1.;clearR=.010;dirty=true;
+#else
     alb=pc;vec3 fc=floor(vL*420.);float fl=h13(fc);alb*=.975+.05*fl;
     N=normalize(N+(vec3(fl,h13(fc+17.1),h13(fc+31.7))-.5)*.35*sat(1.-gFP/.004)*uDetail);
     spec=.5;shin=60.;metal=.4;clear=1.;clearR=.035;dirty=true;
+#endif
   }
   /* the cars' glass: a little more of the world in it than plain glass gives (Wide Open's glass showed the sky) */
   else if(m==2){alb=vec3(.012,.014,.018);spec=1.;shin=40000.;ssr=1.;f0k=2.5;}
@@ -5565,6 +5632,7 @@ void main(){
     alb*=.56+.58*a+.37*b+.47*(f-.5);
     alb=mix(alb,vec3(.18,.168,.061),smoothstep(.66,.85,b*.58+f*.42)*.78);
     spec=.077;shin=9.;}
+#ifndef TRUCK
   else if(m>=40){
     vec2 wp=Pw.xz;ground=true;
     if(m==40){
@@ -6367,6 +6435,10 @@ void main(){
 #endif
   }
 
+#endif
+#ifdef TRUCK
+  if(uHC>.5){lnParts(m,V,uMudOff>.01,N,Ng,alb,emc,spec,shin,metal,clear,clearR);if(m==70||m==2||m==3||m==90||m==91)ssr=0.;}
+#endif
 #if defined(MLSOIL) && !defined(PROBE)
   /* Local coordinates hold the spatter on the sheet metal even on a rollover.
      On a tyre these coordinates turn with its rim, not the chassis. */
@@ -6433,13 +6505,22 @@ void main(){
     vec3 soil=mix(vec3(.193,.125,.073),vec3(.242,.091,.035),max(0.,coat.z));
     soil=mix(soil,vec3(.083,.062,.044),max(0.,-coat.z));
     soil=mix(soil,vec3(.44,.297,.158),coat.w);
+#ifdef TRUCK
+    /* the pan's own mud and its white sand, and where it is fresh from the blue mud, specks of it still glow */
+    soil=mix(mix(vec3(.225,.178,.135),vec3(.242,.091,.035),max(0.,coat.z)),vec3(.083,.062,.044),max(0.,-coat.z));soil=mix(soil,vec3(.50,.45,.36),coat.w);
+    {float gl0=tyre?uCoatGl.x:mix(mix(uCoatGl.z,uCoatGl.w,side),mix(uCoatGl.x,uCoatGl.y,side),front);
+     if(gl0>.004){float q=smoothstep(.35,1.0,bits),w=tyre?q*q*.55*smoothstep(.62,1.0,length(vL.xy)/uMudOff+breakup*.25):.8*q*smoothstep(.10,1.0,arch*.62+trail*.38+hatch*.20+breakup*.6-.45*max(y-.35,0.));emc+=uCoatGc*gl0*w*(glass?.2:1.);}}
+#endif
     soil*=variegation*mix(1.,.33,wet)*(.30+.70*ao);
     alb=mix(alb*(1.-wet*(glass?.05:.12)),soil,stain);
     metal*=1.-stain;ssr*=1.-stain;
+#ifdef TRUCK
+    if(tyre)alb*=1.-.38*wet*(1.-stain);else if(m!=120&&uCoatGl.x+uCoatGl.y+uCoatGl.z+uCoatGl.w<.004)emc*=1.-.8*stain;
+#endif
     float rough=mix(sqrt(2./(shin+2.)),mix(.85,.41,wet),stain);
     shin=max(1.,2./max(rough*rough,.00005)-2.);
     spec=mix(spec,.076+.19*wet,stain);clear*=1.-.94*stain;
-    clear+=wet*(1.-clear)*mix(.81,.25,stain)*(tyre?.49:1.);
+    clear+=wet*(1.-clear)*mix(.81,.25,stain)*(tyre?TYRE_WET:1.);
     clearR=mix(clearR,.06+stain*.18,wet);
     /* Relief from raised flecks, varied crust and beads of water. */
     float relief=(.004*max(build,splash)+(.0055*breakup-.002*bits)*stain+.0013*wet*gr.r);
@@ -6449,11 +6530,16 @@ void main(){
   }
 #endif
   if(dirty){float k=mud(vL,h);if(k>0.){alb=mix(alb,mudCol(vL,h),k);spec*=1.-.8*k;clear*=1.-.9*k;metal*=1.-.9*k;}}
+#ifndef TRUCK
   if(uHC>.5){if(m==7||m==83)emc=vec3(1.,.035,.02)*(.010+uLamps*.30+uBrake*.85);else if(m==10||m==82)emc=vec3(1.,.42,.05)*(.012+uLamps*.35);}
+#endif
   /* ---------- light it ---------- */
   Surf s;s.P=vP;s.V=V;s.N=N;s.Nc=Ng;s.ao=ao;s.spec=mlSpec*(ground?1.-.94*hcDry:1.);s.trans=trans;s.clear=clear;s.clearR=clearR;
   s.rough=sqrt(2./(shin+2.));
   s.diff=alb*(1.-metal);s.F0=mix(vec3(.04*sat(spec*3.)*f0k),alb,metal);
+#ifdef TRUCK
+  s.F0=mix(s.F0*lnK,s.F0,metal);
+#endif
   /* specular anti-aliasing: widen the lobe where the normal changes within a pixel */
   {vec3 dx=dFdx(s.N),dy=dFdy(s.N);float var=.25*(dot(dx,dx)+dot(dy,dy));float a2=s.rough*s.rough;s.rough=sqrt(sqrt(saturate(a2*a2+min(2.*var,.2))));}
   if(waterK>0.){
@@ -6463,8 +6549,14 @@ void main(){
     s.diff*=1.-transK;
   }
   float occ=carOcc(vP);s.ao*=occ;float hcShade=0.;
-  if(uHC>.5){float ca=1.-sat((float(m)-vMat)*2.5);ca=pow(ca,.75);s.ao*=mix(.10,1.,ca);s.diff*=mix(.5,1.,sat(ca*1.6));s.clear*=mix(.15,1.,smoothstep(.05,.5,ca));}
-#if defined(MLSOIL)&&!defined(PROBE)
+  if(uHC>.5){float ca=1.-sat((float(m)-vMat)*2.5);ca=pow(ca,.75);
+#ifdef TRUCK
+    s.ao*=mix(.20,1.,ca);s.diff*=mix(.7,1.,sat(ca*1.6));
+#else
+    s.ao*=mix(.10,1.,ca);s.diff*=mix(.5,1.,sat(ca*1.6));
+#endif
+    s.clear*=mix(.15,1.,smoothstep(.05,.5,ca));}
+#if defined(MLSOIL)&&!defined(PROBE)&&!defined(TRUCK)
   if(uMLo.w>.5&&mlUV.x>.01&&mlUV.y>.01&&mlUV.x<.99&&mlUV.y<.99){
     float d9=9.*uMLo.z,wd;
 #ifdef MLPHONE
@@ -6479,14 +6571,16 @@ void main(){
   vec3 col=emc*EMK;
   if(em>0.&&m==0)col+=vC.rgb*em*EMK;
   float filteredSun=1.;
+#ifndef TRUCK
   if(uStudio<.5&&uNight<.98){
     vec2 fld=(vP.xz-uMLo.xy)-uSunDir.xz*(vP.y/max(.18,uSunDir.y));
     vec2 qa=fld*vec2(.0081,.0117)+vec2(-.016,.006)*uTime;
     float scud=vn(qa)*.69+vn(qa*2.83+vec2(5.,2.))*.31;
     filteredSun=1.-mix(.34,.48,smoothstep(.2,.4,uSunDir.y))*smoothstep(.46,.775,scud)*smoothstep(.13,.52,uCloud)*(1.-uRain);
   }
+#endif
   vec3 sunlight=directAll(s,gl_FragCoord.xy,dist);
-  col+=sunlight*mix(1.,occ,.61)*filteredSun+ambient(s)+transmitted*transK;
+  col+=sunlight*mix(1.,occ,.61)*filteredSun+AMB_(s)+transmitted*transK;
   /* leaves: brightest looking toward the sun through them */
   if(trans>0.)col+=uSunCol*s.diff*trans*pow(saturate(dot(-V,uSunDir)),4.)*.6*gSunSh;
   /* reflections: the probe at the car (the sky, in the probe's own picture), then the clear coat over it */
@@ -6495,13 +6589,22 @@ void main(){
 #ifdef PROBE
   refl=rutSky(reflect(-V,s.N),false)*ew*so*.6;ssr=0.;
 #else
+#ifdef TRUCK
+  refl=lnEnv(reflect(-V,dot(lnN0,lnN0)>0.?lnN0:s.N),vP,s.rough)*ew*so;ssr=0.;
+#else
   if(ssr<=0.||s.rough>.45){refl=textureLod(uProbe,reflect(-V,s.N),s.rough*uProbeLod).rgb*ew*so;ssr=0.;}
+#endif
 #endif
   if(s.clear>0.){float Fc=F_Sch(vec3(.04),NoV).x*s.clear;
 #ifdef PROBE
     vec3 cc=rutSky(reflect(-V,Ng),false)*.6;
 #else
+#ifdef TRUCK
+    /* (the horizon draws a line of light along the doors) */
+    vec3 cR=reflect(-V,Ng),cc=lnEnv(cR,vP,s.clearR)*mix(.35,1.,sat(s.ao*1.3))*1.7;{float e=cR.y-.075;cc*=mix(1.,(2.0+3.2*exp(-e*e/(e>0.?.020:.0022)))*mix(1.,.50,smoothstep(.0,-.10,cR.y)),uFin.x*(1.-.8*sat(s.clearR*6.)));}
+#else
     vec3 cc=textureLod(uProbe,reflect(-V,Ng),s.clearR*uProbeLod*2.).rgb;
+#endif
 #endif
     col=col*(1.-Fc)+refl*(1.-Fc)+cc*Fc;}
   else col+=refl*(ground&&waterK<=0.&&ssr<=0.?.22+.78*mlSpec:1.);
@@ -14465,18 +14568,18 @@ function landDefs(){const d={NOTOWN:1};if(GFX.level==='mobile')d.MLPHONE=1;if(ha
   const L=LEAN_Q?(LEAN_Q==='off'?'':LEAN_Q):leanOn()?'d':'';if(L.includes('d'))d.LEAN_D=1;if(L.includes('n'))d.LEAN_N=1;return d;}
 function landPrograms(){if(P_LAND)return;const S=rutShaders(),G=R.G,h=landDefs();
   P_LAND=G.program('land',S.VS,S.FS,Object.assign({NOPHOTO:1},DEBUG_VIEW&&DEBUG_VIEW.startsWith('shadow')?{DEBUG_SHADOW:+(DEBUG_VIEW.slice(6)||0)}:{},h));
-  P_LANDP=G.program('landProbe',S.VS,S.FS,Object.assign({PROBE:1},h));mlHookUse(G);P_LANDML=G.program('landSoil',S.VS,S.FS,Object.assign({MLSOIL:1},h));P_LANDML.bg=true;if(!P_DEPTH)P_DEPTH=G.program('landDepth',S.DEPTH_VS,S.DEPTH_FS);PALMS.programs(h);}
+  P_LANDP=G.program('landProbe',S.VS,S.FS,Object.assign({PROBE:1},h));mlHookUse(G);P_LANDML=G.program('landSoil',S.VS,S.FS,Object.assign({MLSOIL:1},h));P_LANDML.bg=true;if(!P_DEPTH)P_DEPTH=G.program('landDepth',S.DEPTH_VS,S.DEPTH_FS);PALMS.programs(h);TRUCKS.programs(S,h);}
 /* a Dev switch flipped while driving: the two lit programs made again with the new defines, on the spot (a pause while
    the GPU's driver compiles them: about a second on a phone), and the old ones let go. Nothing keeps the old ones: each
    pass looks P_LAND up as it draws, and a program's uniform cache (G.set, litOf) belongs to the program */
 function landDrop(list){const G=R.G;for(const P of list){if(!P)continue;const i=G.programs.indexOf(P);if(i>=0)G.programs.splice(i,1);gl.deleteProgram(P.p);gl.deleteShader(P.vs);gl.deleteShader(P.fs);}}
-function landRebuild(){if(!P_LAND||!R)return;if(SHEET.ready)SHEET.programs();const G=R.G,old=[P_LAND,P_LANDP,P_LANDML];P_LAND=P_LANDP=P_LANDML=null;
+function landRebuild(){if(!P_LAND||!R)return;if(SHEET.ready)SHEET.programs();const G=R.G,old=[P_LAND,P_LANDP,P_LANDML],oldT=TRUCKS.P;P_LAND=P_LANDP=P_LANDML=null;
   /* (built and checked before anything lets go of the old ones: a build this device's driver refuses leaves the game
      drawing with the one it had) */
   try{landPrograms();G.finish(P_LAND);G.finish(P_LANDP);}
-  catch(e){console.warn('land shader rebuild: '+(e&&e.message||e));landDrop([P_LAND,P_LANDP,P_LANDML]);P_LAND=old[0];P_LANDP=old[1];P_LANDML=old[2];
+  catch(e){console.warn('land shader rebuild: '+(e&&e.message||e));landDrop([P_LAND,P_LANDP,P_LANDML]);P_LAND=old[0];P_LANDP=old[1];P_LANDML=old[2];if(TRUCKS.P!==oldT){landDrop([TRUCKS.P]);TRUCKS.P=oldT;}
     if(typeof say==='function')say('That shader would not build here: kept the one before',3);return;}
-  landDrop(old);R.resetTAA=true;}
+  landDrop(old);if(oldT&&oldT!==TRUCKS.P)landDrop([oldT]);R.resetTAA=true;}
 const M4_ID=M4.id(),FAR0=new Float32Array(4);
 /* a matrix of the renderer's frame (relative to the origin) taken back to the world, for the world's culling */
 const TW_T=new Float32Array(16),TW_O=[0,1,2,3].map(()=>new Float32Array(16));let TW_I=0;
@@ -15341,7 +15444,7 @@ void main(){
   /* (lamps light the bed under the water, not the water itself, and only a little of either: or they lie as pale puddles on a black mirror) */
   vec3 col=vec3(0.);if(dot(uSunCol,uSunCol)>1e-6){float sh=sunShadow(s.P,s.N,dist,gl_FragCoord.xy);gSunSh=sh;if(sh>0.)col+=brdfL(s,uSunDir,uSunCol*sh,uSunSoft);}
   {Surf l=s;l.diff=mix(alb*vec3(.62,.60,.56)*mix(vec3(1.),thru,.3),alb,cover);vec3 dl=dynLights(l);dl*=mix(1.,.30,smoothstep(.6,.9,(dl.r-max(dl.g,dl.b))/max(dl.r,1e-5)));   /* (the tail lamps' red: a breath of it) */
-   col+=clusterLights(l)*.3+dl*mix(.10,.16,cover)+headlights(l)*mix(.22,.42,cover);}
+   col+=clusterLights(l)*.3+dl*mix(.10,.16,cover)+headlights(l)*mix(.22,.34,cover);}
   col=col*mix(1.,occ,.5)+skyFill(.5+.5*Nc.y)*s.diff*s.ao*(1.-F*(1.-cover));
   /* ---- the mirror: what stands on the water, and behind it the sky itself, stars and all */
   float wm=F*(1.-cover);vec3 R=reflect(-V,N);R.y=max(abs(R.y),.0008);float D=4000.;
@@ -18000,6 +18103,23 @@ function drawRider(t,T,Mb,setM){
 }
 /* the renderer's hook for the cars: yours and a race's others into the shadow maps (yours not into its own
    headlights'), into the scene. The race's own drawing (60_race's raceDraw) culls and picks the coarse copies */
+/* ================= SALT PAN: THE TRUCK =================
+   A painting program of its own for everything with an engine (src/truck.glsl). glow: how much of the mud on each corner and each tyre is fresh from the blue
+   mud; it goes out as the ruts do. Nothing here is read by the driving */
+const TRUCKS=(()=>{
+const S={on:true,P:null,body:.8,lamp:1,glow:new Float32Array(4),tread:new Float32Array(4),at:-1,x:0,z:0,zero:new Float32Array(4)};
+/* made together with the land's programs, and again when they are */
+S.programs=(src,h)=>{S.P=R.G.program('truck',src.VS,src.FS,Object.assign({MLSOIL:1,TRUCK:1},h));};
+S.drop=()=>{if(S.P)landDrop([S.P]);S.P=null;};
+S.prog=()=>S.on&&S.P||P_LAND;
+S.step=t=>{const now=GAME.time;let dt=now-S.at;S.at=now;const px=t.p[0],pz=t.p[2],far=Math.hypot(px-S.x,pz-S.z)>25;S.x=px;S.z=pz;if(S.t!==t||dt<0||dt>2||far){S.t=t;S.glow.fill(0);S.tread.fill(0);return;}if(dt<=0)return;dt=Math.min(dt,.1);
+  const a=Math.exp(-dt/3.2),b=Math.exp(-dt/1.6);for(const w of t.wheels){const i=mlCoatIndex(w),g=w.contact?Math.min(1,w.mlGlow||0):0,v=Math.min(1,(Math.abs(w.vl)||0)/9+Math.abs((w.w||0)*w.R-(w.vl||0))/12);
+    S.glow[i]=S.glow[i]*a+(1-S.glow[i])*(1-Math.exp(-dt*1.5*g*v));S.tread[i]=S.tread[i]*b+(1-S.tread[i])*(1-Math.exp(-dt*7.*g*Math.min(1,v*3)));}};
+S.use=(P,U)=>{if(P!==S.P)return;const G=R.G,t=GAME.car,o={y:0,n:[0,1,0],surf:''},wl=mlWL(t.p[0],t.p[2]);let y=t.p[1];try{t.c.world.groundAt(t.p[0],t.p[2],o);y=o.y;}catch(e){}if(wl>-90)y=Math.max(y,MLS.h0+wl);S.step(t);
+  G.uni(P,'uFloor',[t.p[0]-RO[0],t.p[1]+1.1-RO[1],t.p[2]-RO[2],y-RO[1]]);G.uni(P,'uFin',[S.body,S.lamp]);const k=SHEET.glow*.16;G.uni(P,'uCoatGc',[.045*k,.55*k,1.*k]);};
+S.bind=(t,u)=>{if(u.uCoatGl)gl.uniform4fv(u.uCoatGl,t===S.t?S.glow:S.zero);};
+S.bindTread=(t,w,u)=>{if(u.uCoatGl){const g=t===S.t?S.tread[mlCoatIndex(w)]:0;gl.uniform4f(u.uCoatGl,g,g,g,g);}};
+return S;})();
 const CARHOOK={c:null,skip0:false,
   shadow(R,Pd,VP,kind,k){const c=this.c;if(!c||showActive()||this.skip0&&(kind==='hl'||k===0))return;const G=R.G,F=frustum(toWorld(VP));let used=false;
     const one=(t,far)=>{const r=t.c.body.L*.6+1;if(!boxVisible(F,[t.p[0]-r,t.p[1]-r,t.p[2]-r],[t.p[0]+r,t.p[1]+r,t.p[2]+r]))return;
@@ -18008,7 +18128,7 @@ const CARHOOK={c:null,skip0:false,
     for(const o of raceCars())one(o,true);
     if(kind!=='hl'){used=policeShadow(F,used,G,VP);used=trafficShadow(F,used,G,VP,c.eye);}
     if(used)G.use(Pd);},
-  opaque(R,U,texs){const c=this.c;if(!c||showActive())return;const G=R.G,P=G.use(P_LAND);gl.disable(gl.CULL_FACE);G.set(P,U);G.tex(P,texs);landUniforms(P);CUR=litOf(P);
+  opaque(R,U,texs){const c=this.c;if(!c||showActive())return;const G=R.G,P=G.use(TRUCKS.prog());gl.disable(gl.CULL_FACE);G.set(P,U);G.tex(P,texs);landUniforms(P);CUR=litOf(P);TRUCKS.use(P,U);
     let tris=drawWorldCar(GAME.car,GAME.voice,GAME.dirt,false,false);mlvUI();tris+=mlvDraw(c.eye);
     tris+=raceDraw({eye:c.eye,VPw:toWorld(U.uVP)});tris+=policeDraw(U,c.eye);tris+=trafficDraw(U,c.eye);APP.carTris=tris;}
 };
@@ -22913,7 +23033,7 @@ async function hcLodMake(k,S){const [J,b64]=HC_LOD[k],z=await(await fetch('data:
   for(const q of [sh,far])Object.assign(q,{alt:true,wheelR:q.wheel,brakeR:q.brake,pitch:S.pitch,R:S.R,Rr:S.Rr,fx:S.fx,tips:S.tips});S.sh=sh;S.far=far;}
 /* which list: the shadow's; the thin one when its 5 mm would be under two thirds of a dot */
 function hcLodOf(t,S,depth){if(HCLODOFF.on)return S;const lo=S.low?S:hcLow(t.bi);if(!lo)return S;if(depth)return lo.sh||S;if(SHEET.mirroring)return lo.far||lo;if(!lo.far)return S;const U=R.U,c=U.uCam,v=U.uVPnj,d=Math.hypot(t.p[0]-RO[0]-c[0],t.p[1]-RO[1]-c[1],t.p[2]-RO[2]-c[2])-2.2;
-  const px=Math.hypot(v[1],v[5],v[9])*R.ih*.5/Math.max(d,.1);if(!S.low&&!(d>6&&.002*px<.3))return S;
+  const px=Math.hypot(v[1],v[5],v[9])*R.ih*.5/Math.max(d,.1);if(!S.low&&!(d>3.2&&.002*px<.75))return S;
   return d>1.5&&.005*px<(S.low?.66:.3)?lo.far:lo;}
 const HCLODOFF={on:false};
 async function hcLowMake(k){const [J,b64]=HC_LOWD[k];await HC_MO.ready;const z=await(await fetch('data:application/octet-stream;base64,'+b64)).blob(),B=new Uint8Array(await new Response(z.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
@@ -23607,12 +23727,12 @@ function mlCoatBind(t,u){
   if(!u.uPatFL)return;
   const a=mlCoat(t).q;
   gl.uniform4fv(u.uPatFL,a[0]);gl.uniform4fv(u.uPatFR,a[1]);gl.uniform4fv(u.uPatRL,a[2]);gl.uniform4fv(u.uPatRR,a[3]);
-  gl.uniform1f(u.uPatBody,mlIsStock(t)?.24:0);
+  gl.uniform1f(u.uPatBody,mlIsStock(t)?.24:0);TRUCKS.bind(t,u);
 }
 function mlTreadBind(t,w,u){
   if(!u.uPatTread)return;
   const C=mlCoat(t),i=mlCoatIndex(w),q=C.q[i];
-  gl.uniform4f(u.uPatTread,C.tread[i],C.wet[i],q[2],q[3]);
+  gl.uniform4f(u.uPatTread,C.tread[i],C.wet[i],q[2],q[3]);TRUCKS.bindTread(t,w,u);
 }
 /* the two SUVs, whose models are the Studio's own (HC_LOWD) */
 function ML_PLAY(t){if(!t||!t.build)return false;const k=t.build.kit||t.build.id;return k==='crawler'||k==='stock';}
@@ -23638,7 +23758,7 @@ window.__mlt={ML_PLAY};
    driving screen: no O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place). (N2O was off it too; it is there
    now, on the SUV that has it.)
    ===================================================================================== */
-const ML_BUILD='Salt Pan · step 7';
+const ML_BUILD='Salt Pan · step 8';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const hcAt=(u,v,yaw)=>()=>[WG.mlA.x+u,WG.mlA.z+v,yaw];
 const RC_STARTS=[{id:'trail',name:'Beach Camp',at:()=>[HOME[0],HOME[1],HOME[2]]},{id:'jumps',name:'Palm Road',at:hcAt(640,-90,1.15)},{id:'mirror',name:'The Lagoon',at:hcAt(250,-150,.42)},{id:'dunes',name:'Jump Dunes',at:hcAt(372,440,0)},{id:'grass',name:'Open Flats',at:hcAt(0,900,-.98)},{id:'mud',name:'Mud Country',at:hcAt(-228,598,-2.78)}];

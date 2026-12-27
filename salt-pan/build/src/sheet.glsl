@@ -158,7 +158,7 @@ void main(){
   /* (lamps light the bed under the water, not the water itself, and only a little of either: or they lie as pale puddles on a black mirror) */
   vec3 col=vec3(0.);if(dot(uSunCol,uSunCol)>1e-6){float sh=sunShadow(s.P,s.N,dist,gl_FragCoord.xy);gSunSh=sh;if(sh>0.)col+=brdfL(s,uSunDir,uSunCol*sh,uSunSoft);}
   {Surf l=s;l.diff=mix(alb*vec3(.62,.60,.56)*mix(vec3(1.),thru,.3),alb,cover);vec3 dl=dynLights(l);dl*=mix(1.,.30,smoothstep(.6,.9,(dl.r-max(dl.g,dl.b))/max(dl.r,1e-5)));   /* (the tail lamps' red: a breath of it) */
-   col+=clusterLights(l)*.3+dl*mix(.10,.16,cover)+headlights(l)*mix(.22,.42,cover);}
+   col+=clusterLights(l)*.3+dl*mix(.10,.16,cover)+headlights(l)*mix(.22,.34,cover);}
   col=col*mix(1.,occ,.5)+skyFill(.5+.5*Nc.y)*s.diff*s.ao*(1.-F*(1.-cover));
   /* ---- the mirror: what stands on the water, and behind it the sky itself, stars and all */
   float wm=F*(1.-cover);vec3 R=reflect(-V,N);R.y=max(abs(R.y),.0008);float D=4000.;
