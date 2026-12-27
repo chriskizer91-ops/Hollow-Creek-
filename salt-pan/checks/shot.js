@@ -3,7 +3,7 @@
    drive:{thr,steer,brk,s} drives for s seconds first; ui:1 keeps the buttons */
 window.SHOT={ui(on){let s=document.getElementById('shotcss');if(!s){s=document.createElement('style');s.id='shotcss';document.head.appendChild(s);}s.textContent=on?'':'body>*:not(canvas#gl):not(#stage){visibility:hidden!important}';},
  async go(V={}){const D=__dyb,A=D.WG.mlA,G=D.GAME,W=G.car.world,o={y:0,n:[0,1,0],surf:''},gy=(x,z)=>{W.groundAt(x,z,o);return o.y;};window.__cam=null;SHOT.ui(V.ui);
-  G.hold=true;if(V.hour!==undefined&&typeof CLOCK!=='undefined')CLOCK.set(V.hour,true);
+  G.hold=true;if(V.hour!==undefined&&CLOCK){const p=CLOCK.set(V.hour,true);for(let i=0;i<200&&CLOCK.jump!=null;i++){CLOCK.tick(0);await new Promise(r=>setTimeout(r,30));}}
   if(V.u!==undefined){D.placeCar(A.x+V.u,A.z+V.v,V.yaw||0);}
   const tick=async(n,inp)=>{D.setTestInput(Object.assign({steer:0,thr:0,brk:inp?0:1,hb:inp?0:1},inp||{}));for(let i=0;i<n;i++){D.APP.t+=1/60;D.step(1/60);if(!inp||i%6===5||V.all)D.render(inp?(V.all?1/60:.1):1/60);if(i%3===2)await new Promise(r=>setTimeout(r,8));}};
   if(V.drive)await tick(Math.round((V.drive.s||3)*60),{thr:V.drive.thr??1,steer:V.drive.steer||0,brk:V.drive.brk||0});

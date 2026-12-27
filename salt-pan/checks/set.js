@@ -5,7 +5,7 @@
 //   'reload' as the js opens the page again (after a new build)
 const http=require('http'),fs=require('fs'),path=require('path');let chromium;try{({chromium}=require('playwright'));}catch(e){({chromium}=require('/opt/node22/lib/node_modules/playwright'));}
 const [,,port=7010,page=path.join(__dirname,'../build/test.html'),W=1280,H=576,quality='high',phone='']=process.argv;const LOG=[];
-const KIT=fs.readFileSync(path.join(__dirname,'shot.js'),'utf8');
+const KIT=()=>fs.readFileSync(path.join(__dirname,'shot.js'),'utf8');
 (async()=>{
   const mesa=fs.existsSync('/usr/lib/x86_64-linux-gnu/libEGL_mesa.so.0')&&!process.env.NO_MESA;
   const env=Object.assign({},process.env,mesa?{LIBGL_ALWAYS_SOFTWARE:'1',GALLIUM_DRIVER:'llvmpipe',EGL_PLATFORM:'surfaceless'}:{});
@@ -19,7 +19,7 @@ const KIT=fs.readFileSync(path.join(__dirname,'shot.js'),'utf8');
     if(!ok)return 'DID NOT START '+LOG.splice(0).join('\n');
     if(!process.env.TITLE){await p.evaluate(()=>document.getElementById('mlGo').click());await wait(1500);
     for(let i=0;i<240;i++){try{if(await p.evaluate(()=>{const l=__ml.land();return !!(l.soil&&l.at)||!!l.no;}))break;}catch(e){}await wait(500);}}
-    await ev(KIT+';1');return 'open '+((Date.now()-t0)/1000).toFixed(0)+' s, '+(mesa?'mesa':'chrome');};
+    await ev('__dyb.GAME.hold=true;'+KIT()+';1');return 'open '+((Date.now()-t0)/1000).toFixed(0)+' s, '+(mesa?'mesa':'chrome');};
   console.log(await open());
   http.createServer((q,r)=>{let d='';q.on('data',x=>d+=x);q.on('end',async()=>{const t=Date.now(),a=q.url.split('?')[1]||'',f=decodeURIComponent(a.split('&')[0]);let o;
     try{o=d.trim()==='reload'?await open():await ev(d);if(f){await p.screenshot({path:f,type:f.endsWith('.png')?'png':'jpeg',...(f.endsWith('.png')?{}:{quality:90})});}o=typeof o==='string'?o:JSON.stringify(o);}catch(e){o='FAIL '+String(e).slice(0,1500);}

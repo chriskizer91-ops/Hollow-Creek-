@@ -2,7 +2,7 @@
 SALT PAN, signed NOIZY STUDIO PRODUCTIONS; the film's picture on the title; night violet for ground, turquoise and magenta where the old game had gold;
 saves under saltpan: so that Hollow Creek's own saves are never touched. Must run first: raw() goes by the line numbers of version 11."""
 import re,base64,colorsys,os
-HERE=os.path.dirname(os.path.abspath(__file__)); BUILD='Salt Pan · step %s'; STEP='1'
+HERE=os.path.dirname(os.path.abspath(__file__)); BUILD='Salt Pan · step %s'; STEP='2'
 def hue(r,g,b):
     h,l,s=colorsys.rgb_to_hls(r/255,g/255,b/255); d=h*360
     if s<.06: return r,g,b
@@ -36,7 +36,7 @@ MARK='<svg viewBox="0 0 55 20" fill="none" stroke="currentColor" stroke-width="2
 def apply(r,S):
     r('<title>Hollow Creek 11 · Redline County</title>','<title>SALT PAN</title>')
     r('content:"REDLINE COUNTY"','content:"SALT PAN"')
-    r("const ML_BUILD='Redline County · Hollow Creek · 11';","const ML_BUILD='Salt Pan · step 1';")
+    r("const ML_BUILD='Redline County · Hollow Creek · 11';","const ML_BUILD='Salt Pan · step 2';")
     r("if(h)h.innerHTML='Redline County <small class=\"tagw\">Hollow Creek</small>';","if(h)h.innerHTML='Salt Pan <small class=\"tagw\">Noizy Studio Productions</small>';")
     r("document.title='Redline County: Hollow Creek';","document.title='SALT PAN';")
     r('<h1 class="rcWord" aria-label="Redline County"><b>REDLINE</b><em>COUNTY</em></h1>','<h1 class="rcWord" aria-label="Salt Pan"><b>SALT</b><em>PAN</em></h1>')
