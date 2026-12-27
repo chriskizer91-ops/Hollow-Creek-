@@ -48,3 +48,4 @@ def apply(r,S):
     r("sc=c+r/50;if(sc>bs)","sc=c+r/50-Math.max(0,Z.wl-Z.h);if(sc>bs)")
     # the speed test's card says which step it is, not the old game's number
     r("O={ver:'11',ms:{}","O={ver:'· '+ML_BUILD.split(' · ')[1],ms:{}")
+    r("const ML_BUILD='Salt Pan · step 3';","const ML_BUILD='Salt Pan · step 5';")

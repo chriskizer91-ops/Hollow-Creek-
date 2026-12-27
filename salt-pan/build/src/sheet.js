@@ -95,7 +95,7 @@ function numbers(){const on=MLS.ready?1:0,cs=MLS.T*MLS.C,wx=MLS.x0+(MLS.wc[0]+.5
   uPf[0]=FLATS.off[0];uPf[1]=FLATS.off[1];{const I=FLATS.islAt;if(I)uPi.set([I[0]-RO[0],I[1]-RO[2],I[2],1]);}
   uPo[0]=RO[0];uPo[1]=RO[2];uPt[0]=c.p[0]-RO[0];uPt[1]=c.p[2]-RO[2];
   /* the water by the hour: how much of a mirror (less at noon, or the turquoise is gone; far more from above at night, so that you drive among the stars) */
-  const day=sst(-3,14,q.e),night=1-sst(-12,-3,q.e),env=R.U.uRain||0;uWa.set([.8+1.6*env,.25+.75*day,sst(6,24,q.e),1-.45*sst(18,60,q.e)]);uMi[2]=(1-.45*sst(18,60,q.e))*(1+7*night);
+  const day=sst(-3,14,q.e),night=1-sst(-12,-3,q.e),env=R.U.uRain||0;uWa.set([.8+1.6*env,.03+.97*day,sst(6,24,q.e),1-.45*sst(18,60,q.e)]);uMi[2]=(1-.45*sst(18,60,q.e))*(1+9*night);uMi[3]=1-.86*night;
   uGw.set([.05,.55,1,S.glow]);}
 function uniforms(P,U,texs,K){G.use(P);G.set(P,U);G.tex(P,texs);uPc[0]=K;for(const [k,v] of [['uPl',uPl],['uPw',uPw],['uPq',uPq],['uPi',uPi],['uPf',uPf],['uPt',uPt],['uWa',uWa],['uMi',uMi],['uGw',uGw],['uPc',uPc],['uPo',uPo]])G.uni(P,k,v);
   G.tex(P,{uNoi:noise,uRip:ripT,uWake:wkT||blank,uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});}

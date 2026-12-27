@@ -70,7 +70,7 @@ void main(){vec2 p=gl_FragCoord.xy;vec3 n=(vec3(h12(p),h12(p+71.3),h12(p+139.7))
   if(uGC.r>0.){float A=degrees(acos(clamp(dot(d,uGD),-1.,1.)));c+=uGC*(.92*exp(-A/5.5)+.10*exp(-A/16.));}
   if(uMC.b>0.){float A=degrees(acos(clamp(dot(d,uMD),-1.,1.)));c+=uMC*(.055*exp(-A/1.6)+.018*exp(-A/6.)+.006*exp(-A/18.));}
   /* the far land stands still while the skies change: a volcano and low islands, half lost in the air */
-  float lv=vT.y*uK.w;if(lv<.995){vec3 L=texture(uLand,vec2(vT.x,lv)).rgb;if(L.r>0.){vec3 edge=both(vec2(vT.x,.075),vec3(0.))*.86;vec3 g=uOwn*L.b*L.g+edge*(1.-L.g);c=mix(c,g,L.r);a*=1.-L.r;}}
+  float lv=vT.y*uK.w;if(lv<.995){vec3 L=texture(uLand,vec2(vT.x,lv)).rgb;if(L.r>0.){/* (the air in front of it has the colour of the low sky, taken wide, or every cloud would leave a stripe on the mountain) */vec3 edge=vec3(0.);for(int i=-6;i<=6;i++)edge+=both(vec2(vT.x+float(i)*.0085,.075+.012*float(i&1)),vec3(0.));edge*=.80/13.;vec3 g=uOwn*L.b*L.g+edge*(1.-L.g);c=mix(c,g,L.r);a*=1.-L.r;}}
   o=vec4(c,a);}`;
 /* the programs start compiling with all the others, behind the loading line */
 function init(){const G=R.G,VS='out vec2 vT;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vT=p;gl_Position=vec4(p*2.-1.,1.,1.);}';P=G.program('sky now',VS,FS);one=G.texture(1,1,'r8',{data:new Uint8Array([255])});

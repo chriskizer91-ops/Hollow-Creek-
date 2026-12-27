@@ -35,7 +35,7 @@ function mlVistaInit(R){
     r("  TREES.shapes=treeShapes();TREES.atlas=hcAtlas();\n","")
     r("  const tt=DEVW.off.trees?0:drawTreesW(cam,F,probe?Math.min(propD,160):propD,probe);\n","  const tt=0;\n")
     cut("/* the trees: three broadleaf shapes and two pines, each near (full)","/* sort the trees near enough into near and far for each shape")
-    cut("/* sort the trees near enough into near and far for each shape","function worldShadow(u,F,e,maxD,id,far,VP){","/* the palms (s8_1): their shapes, and the list each pass draws from. The tools look in here too (and still ask for RCTW, once the twigs) */\nconst TREES={},TLIST=new Map(),RCTW={};\n/* how far p is outside the span [a, a+CHK] along one axis */\nconst bx0=(a,p)=>{const u=a-p,v=p-a-CHK;return u>0?u:v>0?v:0;};\n/* a shadow map's share of the world: the poles and stands inside its frustum F (world space) and within maxD of e */\n")
+    cut("/* sort the trees near enough into near and far for each shape","function worldShadow(u,F,e,maxD,id,far,VP){","/* (empty: the old trees and twigs are gone, but the test tools still ask for these three by name. The palms are PALMS) */\nconst TREES={},TLIST=new Map(),RCTW={};\n/* how far p is outside the span [a, a+CHK] along one axis */\nconst bx0=(a,p)=>{const u=a-p,v=p-a-CHK;return u>0?u:v>0?v:0;};\n/* a shadow map's share of the world: the poles and stands inside its frustum F (world space) and within maxD of e */\n")
     r("""  gl.uniformMatrix4fv(u.uM,false,W_ID);
   if(DEVW.off.trees)return tris;
   const P=TREES.depth;useLit(P);R.G.uni(P,'uVP',VP);R.G.uni(P,'uTime',APP.t);

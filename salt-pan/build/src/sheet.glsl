@@ -126,14 +126,14 @@ void main(){
   float up=max(h-lev,0.),damp=max(1.-smoothstep(.012,.085+.05*n1.z,up),smoothstep(.45,.95,s0.z)*.85);if(wk>0.&&dist<40.){float a=textureLod(uMLt,w+(n1.zw-.5+(gr.ba-.5)*1.4)*uPq.x*3.,0.).a;if(a>0.&&uPq.w-a<90.)damp=max(damp,(1.-(uPq.w-a)/90.)*.8);}
   float shade=.62+.62*m.y;vec3 cm=mix(C_MUD,C_RED,s1.r/max(mud*tot,.01));cm=mix(cm,C_PEAT,s1.b/max(mud*tot,.01));
   vec3 alb=C_SALT*cr+cm*mud+C_SAND*(1.+.10*(n0.y-.5))*sand;
-  if(green>.01){vec3 gc=mix(C_GREEN,C_SAND*.80,smoothstep(.50,.72,n1.w*.6+n0.z*.4));gc*=.75+.5*n1.y;alb+=gc*green;}
+  if(green>.01){/* low creepers on sand: a thin olive net in patches, never a lawn */float q0=n1.w*.42+n0.z*.26+m.y*.20+(gr.g-.5)*.22*gk+.06,q1=smoothstep(.44,.60,q0);vec3 gc=mix(C_SAND*.86,mix(C_GREEN,vec3(.27,.25,.13),n1.y*.8),q1*.80);gc*=.88+.24*n1.x;alb+=gc*green;}
   alb*=shade*mix(1.,.72+.56*gr.g,gk)*(.93+.14*n0.x);
   vec3 wetc=mix(vec3(.60,.565,.51),vec3(.34,.30,.27),clamp(mud*1.2,0.,1.));wetc=mix(wetc,vec3(.74,.73,.74),cr);alb*=mix(vec3(1.),wetc,mix(damp,.55+.45*clamp(mud*1.5,0.,1.),1.-cover)*(1.-.35*sand));
   alb*=1.-.20*rough_*(1.-.6*sand)-.10*print_*damp;
   float ao=clamp(1.+rut*2.6,.50,1.)*mix(1.,.75+.5*m.y,.6);
   /* ---- the water's face: nearly still, with cat's paws where the breeze touches down */
   float t=uTime,paw=vSl.z;
-  float deepK=smoothstep(.15,1.,dep),am=uWa.x*(.05+paw*.95+.35*deepK),k0=.050*am,k1=.020*am+.0045+.012*deepK;
+  float deepK=smoothstep(.15,1.,dep),am=uWa.x*(.05+paw*.95+.35*deepK),calm=mix(1.,uMi.w,smoothstep(.30,.85,V.y)),k0=.050*am*calm,k1=(.020*am+.0045+.012*deepK)*calm;
   vec4 r0=fp<1.2?texture(uRip,wp/2.):vec4(0.,0.,0.,1.),r1=texture(uRip,vec2(wp.y,-wp.x)/14.6+.37);vec2 r1s=vec2(-r1.y,r1.x);
   vec4 wa=textureLod(uWake,gl_FragCoord.xy/uRes,0.);float ch=wa.b;
   vec2 sl=r0.xy*(k0+.10*ch)+r1s*k1+wa.xy;
@@ -143,8 +143,9 @@ void main(){
   /* bright threads of sunlight on the floor */
   if(uWa.z>0.&&cover<1.&&fp<.12){float c1=texture(uRip,wp/3.1+t*vec2(.010,.006)).z,c2=texture(uRip,vec2(wp.y,-wp.x)/2.3-t*vec2(.009,.012)).z,c=c1+c2;alb*=mix(1.,.80+1.05*pow(clamp(.5+c*.055,0.,1.),4.),uWa.z*smoothstep(.02,.18,dep)*(1.-smoothstep(.9,2.4,dep))*(1.-smoothstep(.05,.12,fp)));}
   /* what comes through it, and what it gives back itself: white sand, then turquoise, then blue */
-  float road=dep*(1.+1./max(V.y,.33));vec3 thru=exp(-vec3(2.3,.42,.12)*2.1*pow(dep,.62)*(.34+.33/max(V.y,.33))),scat=mix(vec3(.022,.27,.32),vec3(.008,.085,.20),smoothstep(.55,1.7,dep));float mk=(mud*.55+(.25*churn*n1.y+min(ch,1.)*.45)*(1.-.6*sand))*(1.-exp(-road*4.));
+  float road=dep*(1.+1./max(V.y,.33));vec3 thru=exp(-vec3(3.3,.40,.12)*2.1*pow(dep,.62)*(1.06+.093/max(V.y,.33))),scat=mix(vec3(.022,.27,.32),vec3(.008,.085,.20),smoothstep(.55,1.7,dep));float mk=(mud*.55+(.25*churn*n1.y+min(ch,1.)*.45)*(1.-.6*sand))*(1.-exp(-road*4.));
   vec3 body=alb*thru+scat*(1.-thru.r)*uWa.y;body=mix(body,cm*.42*(1.-.5*(1.-thru.g)),clamp(mk,0.,1.)*(1.-cover));
+  body=mix(dot(body,vec3(.33))*vec3(.27,.24,.36),body,smoothstep(0.,.6,uWa.y));   /* (as the sun goes the bed goes dark and violet under the mirror) */
   float foam=clamp(ch*1.1-.25,0.,1.)*smoothstep(.35,.75,n1.x*.35+gr.g*.65)*(1.-cover*.7);{float ln=(1.-smoothstep(0.,.010+.010*n1.w,dep))*(1.-cover)*sand*smoothstep(.35,.65,n1.y+.25*sin(t*.7+n0.x*40.));foam=max(foam,ln*.55*(1.-smoothstep(12.,40.,dist)));}
   body=mix(body,vec3(.72,.75,.77),foam*.8);F*=1.-.8*foam;
   /* ---- light on both */
@@ -152,7 +153,10 @@ void main(){
   s.diff=mix(body,alb,cover);s.F0=vec3(mix(.02,.035,cover));s.rough=mix(clamp(sqrt(sqrt(4.*s2+.0002)),.06,.6),.86,cover);
   float ro=smoothstep(.004,.030,sqrt(dot(sl,sl))*.7+sg);s.spec=mix(.12+.5*ro,.25,cover);
   float occ=carOcc(vP);s.ao*=mix(1.,occ,.75);
-  vec3 col=directAll(s,gl_FragCoord.xy,dist)*mix(1.,occ,.5)+skyFill(.5+.5*Nc.y)*s.diff*s.ao*(1.-F*(1.-cover));
+  /* (lamps light the bed under the water, not the water itself, and only a little of either: or they lie as pale puddles on a black mirror) */
+  vec3 col=vec3(0.);if(dot(uSunCol,uSunCol)>1e-6){float sh=sunShadow(s.P,s.N,dist,gl_FragCoord.xy);gSunSh=sh;if(sh>0.)col+=brdfL(s,uSunDir,uSunCol*sh,uSunSoft);}
+  {Surf l=s;l.diff=mix(alb*vec3(.62,.60,.56)*mix(vec3(1.),thru,.3),alb,cover);col+=clusterLights(l)*.3+dynLights(l)*mix(.10,.16,cover)+headlights(l)*mix(.22,.42,cover);}
+  col=col*mix(1.,occ,.5)+skyFill(.5+.5*Nc.y)*s.diff*s.ao*(1.-F*(1.-cover));
   /* ---- the mirror: what stands on the water, and behind it the sky itself, stars and all */
   float wm=F*(1.-cover);vec3 R=reflect(-V,N);R.y=max(abs(R.y),.0008);float D=4000.;
   if(wm>.003){float px=2./(uProj[1][1]*uRes.y);vec4 k=skyDome4(R,max(log2((px*.8+sg*1.6)*float(textureSize(uSkyTex,0).x)*.1591549),0.));vec3 mir=skyLit(k);
