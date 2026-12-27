@@ -126,7 +126,9 @@ function wake(R,U){const w=Math.max(64,Math.round((R.iw||R.W)*lv().wake)),h=Math
   if(q.dirty&&q.u0<=q.u1){const a=q.u0*q.n,m=(q.u1-q.u0+1)*q.n;gl.bindBuffer(gl.ARRAY_BUFFER,q.mesh.bufs[2]);gl.bufferSubData(gl.ARRAY_BUFFER,a*16,q.col,a*4,m*4);q.u0=1;q.u1=0;}q.dirty=false;
   gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);G.use(pW);G.uni(pW,'uVP',U.uVP);G.uni(pW,'uAt',[q.ox-RO[0],MLS.h0+q.lv-RO[1],q.oz-RO[2]]);drawMesh(q.mesh);gl.bindVertexArray(null);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);if(tr)TRAIL.paint(U,w,h,S.glow);mip();}
 const it={
-  before(R,s){if(!S.on||!S.ready||showActive()||!GAME.car)return;if(levelMade!==GFX.level)programs();numbers();const U=R.U;
+  /* (the numbers come first: the small surroundings the truck mirrors are drawn before the picture's own ground) */
+  prepare(){if(!S.on||!S.ready||showActive()||!GAME.car)return;if(levelMade!==GFX.level)programs();numbers();},
+  before(R,s){if(!S.on||!S.ready||showActive()||!GAME.car)return;const U=R.U;
     for(let i=0;i<RW;i++){const w=W0[i];waves[i*4]=w[0];waves[i*4+1]=w[1];waves[i*4+2]=w[2];waves[i*4+3]=(w[3]-w[4]*APP.t)%6.2831853;}G.use(pR);G.uni(pR,'uW',waves);full(pR,ripF);gl.bindTexture(gl.TEXTURE_2D,ripT.t);gl.generateMipmap(gl.TEXTURE_2D);
     mirror(R,U);wake(R,U);uMi[0]=S.mir;uMi[1]=S.lev||0;gl.enable(gl.DEPTH_TEST);},
   opaque(R,U,texs){if(!S.on||!S.ready||showActive()||!GAME.car||!CAM.last)return;const q=lv(),c=CAM.last,t=GAME.car,ho=uPq[2]+RO[1],o=Math.hypot(c.eye[0]-t.p[0],c.eye[1]-t.p[1],c.eye[2]-t.p[2])*.55;

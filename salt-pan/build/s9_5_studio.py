@@ -4,6 +4,8 @@ import os
 HERE=os.path.dirname(os.path.abspath(__file__))
 src=lambda n:open(HERE+'/src/'+n,encoding='utf8').read().rstrip('\n')
 def apply(r,S):
+    # (nothing of it goes in before its two other parts are there)
+    if not all(os.path.exists(HERE+'/src/'+n) for n in ('takes.js','optic.js')):return
     r("const BOOT={};\ntry{rutInit();",src('reel.js')+'\n'+src('crew.js')+'\n'+src('slate.js')+"\nconst BOOT={};\ntry{rutInit();")
     # the photo mode's doors lead to the studio on Ultra
     r("function hcView(){\n","function hcView(){\n  if(SLATE.open)return SLATE.view();\n")

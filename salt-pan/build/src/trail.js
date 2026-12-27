@@ -104,5 +104,6 @@ function paint(U,w,h,gate){if(!S.ready||!S.on)return false;const now=MLS.clock,w
 const mat=new Float32Array(16);
 /* the light on the truck from below: how much its front and its back axle glow now, quickly up and slowly down */
 const seen=new WeakMap();
-function under(t,dt){const L=S.lit.get(t);let q=seen.get(t);if(!q)seen.set(t,q=[0,0]);for(let i=0;i<2;i++){const a=L?L[i]:0;q[i]+=(a-q[i])*(1-Math.exp(-dt/(a>q[i]?.06:.28)));if(L)L[i]=0;}return q;}
+/* (the soil's clock stands still in the photo mode and in a pause: then the light stays as it was; after a gap it starts from nothing) */
+function under(t,dt){const L=S.lit.get(t),now=MLS.clock;let q=seen.get(t);if(!q)seen.set(t,q=[0,0]);if(q.at===now)return q;if(!(now-q.at<.5)||now<q.at){q[0]=q[1]=0;if(L)L[0]=L[1]=0;}q.at=now;for(let i=0;i<2;i++){const a=L?L[i]:0;q[i]+=(a-q[i])*(1-Math.exp(-dt/(a>q[i]?.06:.28)));if(L)L[i]=0;}return q;}
 return Object.assign(S,{init,car,paint,under,rows:S.rows,data:()=>({A,X,N,NN,F})});})();

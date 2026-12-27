@@ -237,7 +237,7 @@ function car(t){if(!S.on||t!==GAME.car)return;const now=GAME.time,dt=now-last;if
   t.wheels.forEach((w,i)=>{if(i>3)return;const on=w.contact||w.hcIm>.008,wd=on?Math.max(w.mlWdE||0,w.hcIm>.008?.05:0):0,cp=w.cp;
     if(w.contact){const dx=cp[0]-t.p[0],dz=cp[2]-t.p[2],a=dx*fx+dz*fz,b=-dx*fz+dz*fx,sd=b<0?-1:1,o=i*4;wh[o]=a+(w.front?.10:-.16);wh[o+1]=b+sd*.13;wh[o+2]=sd;wh[o+3]=i;}
     wet[i]=on?sst(.006,.045,wd)+.9*sst(.22,.60,wd):0;const tr=w.w*w.R,g=Math.max(0,Math.abs(tr)-Math.abs(w.vl));spn[i]=tr<-.3?-Math.max(g,.01):g;glo[i]=w.contact?w.mlGlow||0:0;
-    if(wet[i]>.01){any=1;L=Math.max(L,wl>-90?wl+MLS.h0:cp[1]+wd);const Q=mlWeights(cp[0],cp[2],MW),hole=Q.clay+Q.peat>.3||wl>.05&&Q.silt>.3;md=Math.max(md,hole?.25+.70*Math.min(1,Q.clay+Q.silt+Q.peat):.03+.08*Q.silt);if(hole)mk=hcsCol(w);}
+    if(wet[i]>.01){any=1;L=Math.max(L,wl>-90?wl+MLS.h0:cp[1]+wd);const Q=mlWeights(cp[0],cp[2],MW),hole=Q.clay+Q.peat>.3||wl>.05&&Q.silt>.3;md=Math.max(md,hole?.25+.70*Math.min(1,Q.clay+Q.silt+Q.peat):.03+.08*Q.silt);if(hole)mk=hcsCol(w)||(Q.peat>Q.clay&&Q.peat>Q.silt?HCS_COL.peat:Q.clay>Q.silt?HCS_COL.gumbo:HCS_COL.mud);}
     /* a wheel comes down in the water: a crown */
     if(!on){air[i]+=dt;vy[i]=Math.min(v[1],air[i]>.05?vy[i]:0);}else{if(air[i]>.14&&vy[i]<-1.3&&wd>.012){const q=Math.pow(vy[i]/7.7,2)*(.6+.4*sst(.02,.10,wd));if(S.crowns.length>=MAXC)S.crowns.shift();S.crowns.push({x:cp[0],z:cp[2],y:wl>-90?wl+MLS.h0:cp[1]+wd,at:now,q:Math.min(q*1.5,5),v:[v[0]*.42,v[2]*.42],seed:(now*7.31+i*.37)%1,g:glo[i],md:md});S.at=now;}air[i]=vy[i]=0;}});
   if(L>-1e8)lev=L;else if(!any&&now-S.at>1)lev=t.wheels[0].cp[1];if(any){mud+=(md-mud)*Math.min(1,dt*6);if(mk)mudC=mk;if(sp>3||Math.abs(spn[2])>2||Math.abs(spn[3])>2)S.at=now;}
