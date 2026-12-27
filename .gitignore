@@ -1,3 +1,5 @@
 build/Hollow-Creek.html
 build/test.html
 __pycache__/
+salt-pan/build/*.html
+salt-pan/out/
