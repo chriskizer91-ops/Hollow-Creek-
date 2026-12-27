@@ -5,8 +5,9 @@ def apply(r,S):
     # the pass for mirrors in the picture itself: the pan has its own mirror, only the bay's floor still uses this one
     r("      const Pr = G.use(this.P.ssr);","      const po = this.po, mirrors = showActive() || !SHEET.on || !!DEVW.ssr;\n      if (mirrors) {\n      const Pr = G.use(this.P.ssr);")
     r("      const po = this.po;\n      G.tex(Pr, po.ssrTex);\n      G.fullscreen();\n","      G.tex(Pr, po.ssrTex);\n      G.fullscreen();\n      }\n")
-    r("      const Pd = G.use(this.P.down4);","      if (mirrors) {\n      const Pd = G.use(this.P.down4);")
-    r("      gl.generateMipmap(gl.TEXTURE_2D);\n      this.hasPrev = true;","      gl.generateMipmap(gl.TEXTURE_2D);\n      }\n      this.hasPrev = mirrors;")
+    # (the small copy of the picture is still wanted by the drops on the bonnet's lens: they show the last picture bent)
+    r("      const Pd = G.use(this.P.down4);","      const keep = mirrors || WETLENS.on();\n      if (keep) {\n      const Pd = G.use(this.P.down4);")
+    r("      gl.generateMipmap(gl.TEXTURE_2D);\n      this.hasPrev = true;","      gl.generateMipmap(gl.TEXTURE_2D);\n      }\n      this.hasPrev = keep;")
     # the truck in the water's mirror: on the phone the model its shadow has (40,000 triangles, not 123,000), for a picture 432 dots wide
     r("const sh={tris:0},far={tris:0},dec=","const sh={tris:0},far={tris:0},mir={tris:0},dec=")
     r("if(J[n].s){sh[n]=hcAlt(S[n],dec(J[n].s),false);sh.tris+=J[n].s[2]/3*m;}","if(J[n].s){const I=dec(J[n].s);sh[n]=hcAlt(S[n],I,false);mir[n]=hcAlt(S[n],I,true);sh.tris+=J[n].s[2]/3*m;mir.tris+=J[n].s[2]/3*m;}")

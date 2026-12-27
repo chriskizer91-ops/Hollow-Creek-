@@ -23,4 +23,4 @@ def apply(r,S):
     r("HCST.fr=[];HCST.pr=[];await wait(quick?1500:8000);","HCST.fr=[];HCST.pr=[];HCST.pw=0;HCST.ps=null;await wait(quick?1500:8000);")
     r("O.gpu=R.gpuMs;O.src=R.gpuSrc;","O.gpu=R.gpuMs;O.src=R.gpuSrc;O.thin=was.step;O.long=HCST.pw;O.busy=(HCST.ps||[]).map((v,i)=>[PSN[i].toLowerCase(),v]).filter(a=>a[1]>=.5&&a[0]!=='trees').sort((a,b)=>b[1]-a[1]).slice(0,4).map(a=>a[0]+' '+a[1].toFixed(1)).join(', ');")
     r(" · noise ${O.noise}</div>`)"," · noise ${O.noise} · thinned ${O.thin||0}${O.busy?'<br>longest picture '+f1(O.long||0)+' ms: '+O.busy:''}</div>`)")
-    r("const ML_BUILD='Salt Pan · step 8';","const ML_BUILD='Salt Pan · step 9';")
+    r("const ML_BUILD='Salt Pan · step 8';","const ML_BUILD='Salt Pan · step 9.1';")

@@ -1,0 +1,48 @@
+/* =====================================================================================
+   SALT PAN: THE FILM SET (Ultra). The game stands still and does only what it is told, from outside (studio/film.js):
+     await SET.drive({u,v,yaw,hour,hands})   a drive, written down as a take. u,v metres from the island's middle, yaw 0 east, a quarter turn north. hands: a list
+                                    [{s:seconds, thr, brk, steer, hb}, ...] or a function (seconds, truck) that gives them, or null at the end
+     await SET.open(W,H)            the camera comes in: every picture W by H dots
+     SET.cam=...                    'side' and the others of the crew (crew.js), or a function (T seconds, dt, truck) => ({eye,fwd or at,up,mm})  in the world
+     SET.hour=7.2                   another time of day than the one driven in (null: as driven);   await SET.sky() waits for it
+     await SET.at(T)                the truck, the ruts, the water and the spray as they were T seconds into the take, camera fresh
+     SET.picture({fps,sub,soft,shutter})   goes one picture further (1/fps seconds) and draws it out of sub pictures; soft 0..20 how soft the background is
+     SET.still({sub,soft})          draws the moment again without going on
+     await SET.png()                what was drawn
+     SET.close()                    back in the game
+   A film made twice comes out the same; two processes can each make a part of it. */
+const SLATE={open:false,hour:null};   /* (src/takes.js asks here whether the hour is ours) */
+const SET=(()=>{
+const S={on:false,cam:'side',size:null,T:0,dt:0,last:null,get hour(){return SLATE.hour;},set hour(h){SLATE.hour=h;if(h!==null)CLOCK.set(h,true);}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+S.sky=async()=>{for(let i=0;i<400&&CLOCK.jump!=null;i++){CLOCK.tick(0);await wait(25);}return CLOCK.h;};
+/* ---------- the drive ---------- */
+S.drive=async o=>{if(S.on)S.close();const A=WG.mlA;GAME.hold=true;TAKES.drop();if(o.hour!==undefined){CLOCK.set(o.hour,true);await S.sky();}
+  if(o.u!==undefined){__dyb.placeCar(A.x+o.u,A.z+o.v,o.yaw||0);}const inp=q=>__dyb.setTestInput(Object.assign({steer:0,thr:0,brk:0,hb:0},q));
+  /* it settles on its springs, and the land comes in */
+  for(let i=0;i<(o.settle??90);i++){inp({brk:1,hb:1});APP.t+=1/60;step(1/60);if(i%4===3)await wait(4);}
+  if(o.before)o.before();if(!TAKES.start())throw Error('no take: '+(TAKES.why||GAME.state));
+  let list=o.hands,f=typeof list==='function'?list:(()=>{const L=list.slice();let e=0,q=0;return t=>{while(q<L.length&&t>=e+L[q].s-1e-9)e+=L[q++].s;return q<L.length?L[q]:null;};})();
+  for(let i=0;i<TAKES.max*60&&TAKES.on;i++){const h=f(i/60,GAME.car);if(!h)break;inp(h);APP.t+=1/60;TAKES.drive(1/60);TAKES.between(null);if(i%3===2)await wait(4);}
+  if(TAKES.on)TAKES.stop();inp({brk:1});return {seconds:TAKES.n/TAKES.hz,MB:Math.round(TAKES.bytes/1e6),why:TAKES.why};};
+/* ---------- the camera comes in ---------- */
+S.open=async(w,h)=>{if(!TAKES.has)throw Error('no take');const F=HCphoto;S.was={photo:APP.photo,ev:F.ev,en:RESO.enabled,hour:CLOCK.h};S.on=SLATE.open=true;GAME.hold=true;F.open=true;F.save=false;APP.photo=true;F.ev=1;TAKES.home();
+  document.body.classList.add('hcInspect','film');RESO.enabled=false;PIC.out=S.size=[w,h];cv.classList.add('film');resize();R.resize(PIC.w,PIC.h,1);CREW.S.path=TAKES.path;await S.at(0);return [cv.width,cv.height,R.iw,R.ih];};
+S.close=()=>{if(!S.on)return;S.on=SLATE.open=false;SLATE.hour=null;HCphoto.open=false;HCphoto.ev=S.was.ev;APP.photo=S.was.photo;OPTIC.set(0);OPTIC.free&&OPTIC.free();TAKES.leave(null);PIC.out=S.size=null;cv.classList.remove('film');document.body.classList.remove('hcInspect','film');RESO.enabled=S.was.en;resize();CAM.cut=true;viewCut();};
+S.view=()=>{const t=GAME.car;let q;if(typeof S.cam==='string'){if(CREW.S.v.id!==S.cam)CREW.pick(S.cam);q=CREW.view(S.dt);}
+  else{q=S.cam(S.T,S.dt,t);if(q.at)q.fwd=norm2(sub2(q.at,q.eye));q={eye:q.eye,fwd:q.fwd,up:q.up||[0,1,0],fov:q.fov||CREW.fov(q.mm||35,PIC.w/PIC.h)};}
+  S.dt=0;return S.last=q||camUpdate(0);};
+S.cut=()=>{CREW.cut();S.fresh=true;};
+/* the eye, the mirrors round the truck and the far shadows want a few pictures before the first that counts */
+S.settle=(n=10)=>{for(let i=0;i<n;i++){S.dt=0;render(1/60);}S.fresh=false;};
+S.at=async T=>{const i=Math.max(0,Math.min(TAKES.n,Math.round(T*TAKES.hz))),lead=Math.min(i,45);await TAKES.seek(i-lead);if(SLATE.hour!==null&&Math.abs(CLOCK.h-SLATE.hour)>1e-6)CLOCK.set(SLATE.hour,true);await S.sky();S.cut();S.T=(i-lead)/TAKES.hz;
+  /* the camera and what floats get a run-up of three quarters of a second */
+  for(let k=0;k<lead;k++){TAKES.step();S.dt=1/TAKES.hz;S.T+=S.dt;if(k%3===2||k>lead-3)render(1/TAKES.hz);else S.view();}S.T=i/TAKES.hz;S.settle();return S.T;};
+S.picture=({fps=30,sub=32,soft=0,shutter=.5}={})=>{const per=TAKES.hz/fps;if(S.fresh)S.settle();for(let i=0;i<per;i++)if(!TAKES.step())return false;OPTIC.set(soft);const dt=1/fps;let first=true;S.T+=dt;
+  OPTIC.shoot(sub,x=>{TAKES.between(1-shutter*per*(1-x));S.dt=first?dt:0;render(first?dt:1e-4);first=false;});keep();TAKES.between(null);return true;};
+S.still=({sub=32,soft=0}={})=>{if(S.fresh)S.settle();OPTIC.set(soft);S.dt=0;OPTIC.shoot(sub,()=>render(1e-4));keep();return true;};
+/* the browser wipes the picture as soon as it has shown it: it is taken off the canvas the moment it is drawn */
+const keep=()=>{const w=cv.width,h=cv.height;if(!S.pix||S.pix.length!==w*h*4)S.pix=new Uint8ClampedArray(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.pixelStorei(gl.PACK_ALIGNMENT,1);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(S.pix.buffer));S.pw=w;S.ph=h;};
+S.png=async()=>{if(!S.pix)return '';const w=S.pw,h=S.ph,row=w*4,o=new Uint8ClampedArray(S.pix.length);for(let y=0;y<h;y++)o.set(S.pix.subarray((h-1-y)*row,(h-y)*row),y*row);for(let i=3;i<o.length;i+=4)o[i]=255;
+  const k=new OffscreenCanvas(w,h);k.getContext('2d').putImageData(new ImageData(o,w,h),0,0);const a=new Uint8Array(await (await k.convertToBlob({type:'image/png'})).arrayBuffer());let t='';for(let i=0;i<a.length;i+=32766)t+=btoa(String.fromCharCode.apply(null,a.subarray(i,i+32766)));return t;};
+return S;})();

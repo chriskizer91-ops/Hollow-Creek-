@@ -4017,7 +4017,8 @@ void main(){vec4 c=texture(uSrc,vT);vec3 r=c.rgb;
       G.tex(Pt, po.taaTex);
       G.fullscreen();
       this.resetTAA = false;
-      if (mirrors) {
+      const keep = mirrors || WETLENS.on();
+      if (keep) {
       const Pd = G.use(this.P.down4);
       G.fresh(this.pyrFB);
       G.uni(Pd, "uPx", po.pxW);
@@ -4027,7 +4028,7 @@ void main(){vec4 c=texture(uSrc,vT);vec3 r=c.rgb;
       gl.bindTexture(gl.TEXTURE_2D, this.pyr.t);
       gl.generateMipmap(gl.TEXTURE_2D);
       }
-      this.hasPrev = mirrors;
+      this.hasPrev = keep;
       if (Q.mb) {
         const Pm = G.use(this.P.mb);
         G.bind(this.mbFB);
@@ -24272,7 +24273,7 @@ window.__mlt={ML_PLAY};
    driving screen: no O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place). (N2O was off it too; it is there
    now, on the SUV that has it.)
    ===================================================================================== */
-const ML_BUILD='Salt Pan · step 9';
+const ML_BUILD='Salt Pan · step 9.1';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const hcAt=(u,v,yaw)=>()=>[WG.mlA.x+u,WG.mlA.z+v,yaw];
 const RC_STARTS=[{id:'trail',name:'Beach Camp',at:()=>[HOME[0],HOME[1],HOME[2]]},{id:'jumps',name:'Palm Road',at:hcAt(640,-90,1.15)},{id:'mirror',name:'The Lagoon',at:hcAt(250,-150,.42)},{id:'dunes',name:'Jump Dunes',at:hcAt(372,440,0)},{id:'grass',name:'Open Flats',at:hcAt(0,900,-.98)},{id:'mud',name:'Mud Country',at:hcAt(-228,598,-2.78)}];
