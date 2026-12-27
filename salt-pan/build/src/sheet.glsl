@@ -111,7 +111,7 @@ void main(){
   /* where a wheel has dug, thrown up a lip or broken an edge the ground lies in lumps and crumbs */
   float rough_=clamp(churn*1.15+length(rs)*1.3+max(rut,0.)*14.,0.,1.)*(1.-smoothstep(.02,.07,fp))*wk;
   if(rough_>.02){vec4 a=textureGrad(uMat,vec3(vec2(wp.y,-wp.x)/3.7,1.),vec2(gx.y,-gx.x)/3.7,vec2(gy.y,-gy.x)/3.7),b=textureGrad(uMat,vec3(wp/2.3+.31,3.),gx/2.3,gy/2.3);
-    m.x+=((a.r-.5)*.052+(b.r-.4)*.020)*rough_;m.zw+=(vec2(-(a.a-.5),a.b-.5)*4.2+(b.ba-.5)*2.2)*rough_;m.y+=((a.g-.6)*.9+(b.g-.5)*.6)*rough_;}
+    float ka=1.-.82*sand;/* (sand falls in crumbs and does not crack) */m.x+=((a.r-.5)*.052*ka+(b.r-.4)*.026)*rough_;m.zw+=(vec2(-(a.a-.5),a.b-.5)*4.2*ka+(b.ba-.5)*3.0)*rough_;m.y+=((a.g-.6)*.9*ka+(b.g-.5)*.7)*rough_;}
   float gk=1.-smoothstep(.004,.016,fp);vec4 gr=vec4(.5);
   if(gk>0.){gr=textureGrad(uMat,vec3(wp+off,3.),gx,gy);m.zw+=(gr.ba-.5)*gk*mix(.55,1.5,clamp(churn*1.4,0.,1.));m.x+=(gr.r-.5)*.005*gk;}
   /* the tyre's print: bars across the way it rolled */
@@ -165,7 +165,9 @@ void main(){
     if(uMi.x>.5){vec2 u0=gl_FragCoord.xy/uRes;float A0=textureLod(uMir,u0,0.).a,D0=A0>1.4&&A0<4e4?dist*max(A0/vCur.w-1.,0.):60.;vec2 u=mirAt(vP,R,D0);if(u.x>.001&&u.x<.999&&u.y>.001&&u.y<.999){vec4 c=textureLod(uMir,u,0.);if(c.a>1.4&&c.a<4e4){mir=min(c.rgb,vec3(60.));D=max(D0,.5);}}}
     col+=mir*wm;}
   /* ---- the blue: churned glow mud, and the water over it */
-  if(wa.a>0.){float I=wa.a*uGw.w*(1.-.55*cover*(1.-press));col+=uGw.rgb*vec3(mix(.25,1.,smoothstep(.2,1.4,I)),mix(.50,1.,smoothstep(.1,1.1,I)),1.)*I;}
+  if(uGw.w>0.){float J=wa.a*(1.-.25*cover*(1.-press))*mix(1.,.62+.76*gr.r,gk*.8),H=textureLod(uWake,gl_FragCoord.xy/uRes,3.2).a*.16+textureLod(uWake,gl_FragCoord.xy/uRes,4.6).a*.20;
+    /* turquoise where it is strong, a deep blue where it is weak, nearly white where the wheel has only just been; and round it a shimmer in the water */
+    if(J+H>.002){vec3 g=mix(vec3(.015,.13,.85),vec3(.045,.62,.95),smoothstep(.05,.62,J))*J+vec3(.42,.50,.42)*max(J-1.05,0.)*.8;col+=(g+vec3(.004,.085,.75)*H*(.55+.45*wm))*uGw.w;}}
   col=fogOver(col,vP,dist);
   if(any(equal(floatBitsToUint(col)&uvec3(0x7f800000u),uvec3(0x7f800000u))))col=vec3(0.);
   oCol=vec4(min(col,vec3(6e4)),clamp(vCur.w,0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),0.);

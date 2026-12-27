@@ -7,7 +7,7 @@ const SHEET=(()=>{
 let GL='@@SHEET_GLSL@@';
 const cut=(a,b)=>{const i=GL.indexOf('//@'+a+'\n')+a.length+4,j=b?GL.indexOf('//@'+b+'\n'):GL.length;return GL.slice(i,j);};
 const S={on:true,ready:false,mirroring:false,mir:0,tris:0,squares:0,P:null,PP:null,gate:0,glow:0,off:{mirror:false,wake:false}};
-const LV={mobile:{K:72,fin:9,mir:.27,wake:.27,mat:1024,an:2},low:{K:84,fin:9,mir:.30,wake:.3,mat:1024,an:4},medium:{K:110,fin:10,mir:.40,wake:.4,mat:1024,an:8},high:{K:140,fin:10,mir:.5,wake:.5,mat:1024,an:8}};
+const LV={mobile:{K:72,fin:9,mir:.27,wake:.60,mat:1024,an:2},low:{K:84,fin:9,mir:.30,wake:.66,mat:1024,an:4},medium:{K:110,fin:10,mir:.40,wake:.75,mat:1024,an:8},high:{K:140,fin:10,mir:.5,wake:1,mat:1024,an:8}};
 const lv=()=>LV[GFX.level]||LV.high;
 const ROOT=16384,CELLS=16;                                /* the biggest square, and how many cells across each square has */
 /* ---------- pictures made once ---------- */
@@ -71,7 +71,7 @@ function init(){G=R.G;
   vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   vbI=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbI);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(1,1);
   ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);S.n=I.length;gl.bindVertexArray(null);
-  blank=G.texture(1,1,'rgba16f',{filter:'nearest'});bake();pR=G.program('sheet ripples',FSV,RIPF);pW=G.program('sheet wake',WKV,WKF);programs();S.ready=true;}
+  blank=G.texture(1,1,'rgba16f',{filter:'nearest'});bake();pR=G.program('sheet ripples',FSV,RIPF);pW=G.program('sheet wake',WKV,WKF);programs();TRAIL.init(FSV,TILE,full);S.ready=true;}
 function programs(){const H=rutShaders(),sk=H.SKY_FS,stars=sk.slice(sk.indexOf('uniform vec3 uSunDisc'),sk.indexOf('vec3 skyPicture(')),d=landDefs();delete d.LEAN_D;delete d.LEAN_N;
   const GROUND=cut('GROUND_','FS'),old=[S.P,S.PP],V=cut('VS','GROUND_').replace('//@GROUND\n',GROUND),FS=cut('FS').replace('//@GROUND\n',GROUND);
   S.P=G.program('sheet',V,H.HEAD+stars+FS,d);S.PP=G.program('sheetProbe',V,H.HEAD+stars+FS,Object.assign({PROBE:1},d));
@@ -96,6 +96,8 @@ function numbers(){const on=MLS.ready?1:0,cs=MLS.T*MLS.C,wx=MLS.x0+(MLS.wc[0]+.5
   uPo[0]=RO[0];uPo[1]=RO[2];uPt[0]=c.p[0]-RO[0];uPt[1]=c.p[2]-RO[2];
   /* the water by the hour: how much of a mirror (less at noon, or the turquoise is gone; far more from above at night, so that you drive among the stars) */
   const day=sst(-3,14,q.e),night=1-sst(-12,-3,q.e),env=R.U.uRain||0;uWa.set([.8+1.6*env,.03+.97*day,sst(6,24,q.e),1-.45*sst(18,60,q.e)]);uMi[2]=(1-.45*sst(18,60,q.e))*(1+9*night);uMi[3]=1-.86*night;
+  /* how bright the blue is: none under the sun, and the less the darker the night, because the eye opens (as in the film) */
+  S.gate=1-sst(-10,-4,q.e);{const l=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],m=(l(SKY.skyHor)+l(SKY.ambUp))*.5;if(TRAIL.force)S.gate=1;S.glow=TRAIL.off.glow?0:S.gate*TRAIL.k*Math.max(.12,Math.min(6,2.8*Math.pow(Math.max(m,0)/.23,.68)));}
   uGw.set([.05,.55,1,S.glow]);}
 function uniforms(P,U,texs,K){G.use(P);G.set(P,U);G.tex(P,texs);uPc[0]=K;for(const [k,v] of [['uPl',uPl],['uPw',uPw],['uPq',uPq],['uPi',uPi],['uPf',uPf],['uPt',uPt],['uWa',uWa],['uMi',uMi],['uGw',uGw],['uPc',uPc],['uPo',uPo]])G.uni(P,k,v);
   G.tex(P,{uNoi:noise,uRip:ripT,uWake:wkT||blank,uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});}
@@ -118,11 +120,11 @@ function mirror(R,U){S.mir=0;const c=CAM.last,t=GAME.car;if(S.off.mirror||!c||!t
   try{TK.forEach(k=>{k.drawPrev=k.mirPrev||(k.mirPrev={});});CARHOOK.opaque(R,U2,texs);const n0=APP.carTris;LAND.mirror(R,U2,texs,q);APP.carTris=n0;const Ps=G.use(R.P.sky);G.set(Ps,U2);mlVista(R,Ps);G.fullscreen();S.mir=1;}
   finally{S.mirroring=false;TK.forEach((k,i)=>{k.drawPrev=kept[i];});gl.frontFace(gl.CCW);gl.disable(gl.SCISSOR_TEST);}}
 /* ---------- the picture of the touched water ---------- */
-function wake(R,U){const w=Math.max(64,Math.round(R.W*lv().wake)),h=Math.max(32,Math.round(R.H*lv().wake));if(wkW!==w*10000+h){wkW=w*10000+h;G.del(wkT);G.delTarget(wkF);wkT=G.texture(w,h,'rgba16f');wkF=G.target([wkT]);S.wkClean=false;}
-  const q=MLRP,c=GAME.car;HCstream.active=!!(q.on&&q.mesh&&q.quiet<1.5&&q.peak>.003&&!c.rt);if(!HCstream.active&&S.wkClean)return;
-  G.bind(wkF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);S.wkClean=true;if(!HCstream.active)return;S.wkClean=false;
+function wake(R,U){const w=Math.max(64,Math.round((R.iw||R.W)*lv().wake)),h=Math.max(32,Math.round((R.ih||R.H)*lv().wake));if(wkW!==w*10000+h){wkW=w*10000+h;G.del(wkT);G.delTarget(wkF);wkT=G.texture(w,h,'rgba16f',{mips:true});wkF=G.target([wkT]);S.wkClean=false;}
+  const q=MLRP,c=GAME.car;HCstream.active=!!(q.on&&q.mesh&&q.quiet<1.5&&q.peak>.003&&!c.rt);const tr=MLS.ready&&!c.rt&&!S.off.wake&&(MLS.clock-TRAIL.waving<7||S.glow>0&&MLS.clock-TRAIL.glowing<TRAIL.LEN);if(!HCstream.active&&!tr&&S.wkClean)return;
+  G.bind(wkF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);S.wkClean=!HCstream.active&&!tr;const mip=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,wkT.t);gl.generateMipmap(gl.TEXTURE_2D);};if(S.wkClean)mip();if(tr&&!HCstream.active){TRAIL.paint(U,w,h,S.glow);mip();}if(!HCstream.active)return;
   if(q.dirty&&q.u0<=q.u1){const a=q.u0*q.n,m=(q.u1-q.u0+1)*q.n;gl.bindBuffer(gl.ARRAY_BUFFER,q.mesh.bufs[2]);gl.bufferSubData(gl.ARRAY_BUFFER,a*16,q.col,a*4,m*4);q.u0=1;q.u1=0;}q.dirty=false;
-  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);G.use(pW);G.uni(pW,'uVP',U.uVP);G.uni(pW,'uAt',[q.ox-RO[0],MLS.h0+q.lv-RO[1],q.oz-RO[2]]);drawMesh(q.mesh);gl.bindVertexArray(null);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);}
+  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);G.use(pW);G.uni(pW,'uVP',U.uVP);G.uni(pW,'uAt',[q.ox-RO[0],MLS.h0+q.lv-RO[1],q.oz-RO[2]]);drawMesh(q.mesh);gl.bindVertexArray(null);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);if(tr)TRAIL.paint(U,w,h,S.glow);mip();}
 const it={
   before(R,s){if(!S.on||!S.ready||showActive()||!GAME.car)return;if(levelMade!==GFX.level)programs();numbers();const U=R.U;
     for(let i=0;i<RW;i++){const w=W0[i];waves[i*4]=w[0];waves[i*4+1]=w[1];waves[i*4+2]=w[2];waves[i*4+3]=(w[3]-w[4]*APP.t)%6.2831853;}G.use(pR);G.uni(pR,'uW',waves);full(pR,ripF);gl.bindTexture(gl.TEXTURE_2D,ripT.t);gl.generateMipmap(gl.TEXTURE_2D);

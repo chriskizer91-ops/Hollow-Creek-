@@ -14780,6 +14780,114 @@ const GLASSHOOK={c:null,
    the distance; the wheels' ruts, the wet, the tyres' print come from the soil the physics drives on (MLS), untouched.
    Once a frame, before the picture: the ripples (a small square of real waves), what the wheels do to the water (uWake), and everything that stands on
    the water drawn once more upside down (uMir). Then the sheet itself, after the truck and the palms, so that no dot is painted twice */
+/* ================= SALT PAN: WHAT THE WHEELS LEAVE BEHIND =================
+   Every wheel keeps a row of places, 25 a second, for as long as the blue glows. From them two bands are painted into one small picture that the sheet reads
+   (red, green: the slope of the fine waves that run out from the track; blue: how churned the water is; alpha: how brightly the mud glows there).
+   Nothing here is read by the driving. The solved ripples round the truck (MLRP) stay what they were */
+const TRAIL=(()=>{
+const GLOW_LEN=9;                                         /* seconds until the last of the blue is gone: the one number for its length */
+const N=Math.ceil(GLOW_LEN*26)+4,NN=N+1,NR=8,F=12,A=new Float32Array(NN*NR*F),X=new Float64Array(NN*NR*2),WL=3,WT=7;
+const S={LEN:GLOW_LEN,ready:false,on:true,rows:[],lit:new WeakMap(),glowing:-99,waving:-99,off:{wave:false,glow:false},k:1,up:5.5};
+let vao,vb,pW,pG,tear,line,rox=0,roz=0,d0=1e9,d1=-1;
+for(let r=0;r<NR;r++)S.rows.push({t:null,w:null,h:-1,m:0,at:-99,c:-99,n:0});
+for(let i=0;i<NN*NR;i++)A[i*F+11]=-1;
+const BANDV=`layout(location=0) in vec4 a0;layout(location=1) in vec4 b0;layout(location=2) in vec4 c0;layout(location=3) in vec4 a1;layout(location=4) in vec4 b1;layout(location=5) in vec4 c1;
+uniform mat4 uVP;uniform vec4 uK;uniform vec2 uPx;out vec4 vA;out vec4 vB;
+/* a: x, y, z, born. b: across the track (x, z), metres gone, depth. c: strength of the wave, of the glow, half a tyre's width, joined to the one before */
+void main(){float e=float(gl_VertexID>>1),sd=float(gl_VertexID&1)*2.-1.;vec4 a=mix(a0,a1,e),b=mix(b0,b1,e),c=mix(c0,c1,e);float age=uK.x-a.w,old=uK.x-a1.w;
+  if(gl_InstanceID%${NN}==${N}||c1.w<.5||old>uK.y||old<-.5||max(c0[int(uK.z)],c1[int(uK.z)])<=.002){gl_Position=vec4(2.,2.,2.,1.);vA=vB=vec4(0.);return;}
+  float t=clamp(age,0.,uK.y),hw=uK.z<.5?min(${WL}.,.42+.52*t):c.z*(1.25+1.5*sqrt(t))+.10;
+  vec4 p=uVP*vec4(a.xyz,1.),q=uVP*vec4(a.xyz+vec3(b.x,0.,b.y)*sd*hw,1.);float dim=1.;
+  /* a line thinner than a dot would flicker: it is kept at least that wide, and is dimmer instead */
+  if(uK.z>.5&&p.w>.2&&q.w>.2){vec2 s=(q.xy/q.w-p.xy/p.w)*uPx;float l=length(s),m=1.7;if(l<m){vec2 u=l>1e-4?s/l:vec2(0.,sd);q=p;q.xy+=u*m/uPx*p.w;dim=pow(max(l,.02)/m,.55);}}
+  gl_Position=q;vA=vec4(sd*hw,t,b.z,b.w);vB=vec4(b.xy*sd,c[int(uK.z)]*dim,c.z);}`;
+/* the waves, and the churned middle torn into threads */
+const WAVEF=`in vec4 vA;in vec4 vB;out vec4 o;uniform highp sampler2DArray uL;uniform sampler2D uTear;
+void main(){float d=vA.x,t=vA.y,m=vA.z,amp=vB.z,s=sign(d);vec2 n=normalize(vB.xy+1e-5);
+  /* no two hand's breadths of the track press alike: the lines run uneven, break and fade */
+  vec4 q=textureLod(uTear,vec2(m*.19,s*.21+.31),1.5),q2=textureLod(uTear,vec2(m*.047+.4,s*.17+.6),0.);
+  float a=abs(d)+(q.r-.5)*.16*smoothstep(0.,.5,t)+(q2.r-.5)*.30*smoothstep(.3,3.,t);
+  /* worked out for three depths of water, mixed by the depth under the wheel */
+  float z=vA.w<.15?smoothstep(.03,.15,vA.w):1.+smoothstep(.15,.40,vA.w);vec2 u=vec2(a/${WL}.,t/${WT}.);float z0=min(floor(z),1.);vec2 l=mix(texture(uL,vec3(u,z0)).rg,texture(uL,vec3(u,z0+1.)).rg,z-z0);
+  float k=amp*(.45+1.1*q.r)*(.55+.9*q2.r)*(1.-smoothstep(${(WL-.6).toFixed(1)},${WL}.,abs(d)))*(1.-smoothstep(${WT-2}.,${WT}.,t))*smoothstep(0.,.07,t);
+  float ch=exp(-pow(d/(.20+.17*t),2.))*exp(-t*.75);o=vec4(n*l.r*k,ch*min(amp*.9,1.)*(.15+1.4*smoothstep(.35,.75,texture(uTear,vec2(m*.42,d*.42)).r*.6+q2.r*.4)),0.);}`;
+/* the blue. First a white-hot line under the tyre; then the whole track boils with light, brightest along its two edges; it tears into threads that lie the way
+   the wheel went, and those go out one by one; last a deep blue rests along the edges of the rut */
+const GLOWF=`in vec4 vA;in vec4 vB;out vec4 o;uniform sampler2D uTear;uniform float uLen;
+void main(){float d=vA.x,t=vA.y,m=vA.z,g=vB.z,w=vB.w,fw=fwidth(d),near=1.-smoothstep(.10,.40,fw),fine=1.-smoothstep(.03,.14,fw),L=uLen;if(g<=0.)discard;
+  vec4 e=texture(uTear,vec2(m*.42,d*.42)),e2=texture(uTear,vec2(m*.15+.3,d*.62+m*.021)),e3=texture(uTear,vec2(m*.061+.7,d*.23+.2+m*.008));
+  float old=min(t*1.4,1.),wob=(e3.r-.5)*.60+(e2.r-.5)*.45,hw=w*(1.+.42*sqrt(t))*(1.+wob*old),da=abs(d+(e3.g-.4)*.06*old),W=max(w*.7,.6*fw);
+  float hot=exp(-d*d/(W*W))*exp(-t*5.)*2.1;
+  float lump=mix(.5,e.r*.34+e2.r*.40+e3.r*.26,near),th=mix(.12,.60,smoothstep(0.,L*.42,t)),soft=mix(.9,.30,near),live=smoothstep(th,th+soft,lump+.12);
+  float body=exp(-pow(da/max(hw*1.08,fw),4.)),edw=max(.030+.028*t,fw*.7),ed=exp(-pow((da-hw)/edw,2.))*near,thr=mix(.45,smoothstep(.42,.80,e2.a*.55+e.r*.45),near);
+  float mid=live*(body*(.05+1.15*mix(thr*thr,thr*.6,exp(-t*3.))+.40*e.g*thr*fine)+ed*(.35+.80*e2.r))*(.60*exp(-t/(L*.06))+.95*exp(-t/(L*.26)))*(1.-smoothstep(L*.42,L*.72,t));
+  /* sparks, near by only: a few points that stay a moment longer than what is round them */
+  float sp=e.b*smoothstep(.55,.85,e2.g)*exp(-pow(da/(hw*1.5),2.))*exp(-t/(L*.20))*fine*.8;
+  float rest=(ed*.62+body*mix(.45,.16+.55*e3.r*e2.r,near))*.17*smoothstep(.2,1.4,t)*(1.-smoothstep(L*.55,L,t));
+  o=vec4(0.,0.,0.,(hot+mid+sp+rest)*g);}`;
+const TEAR=T=>`in vec2 vT;out vec4 o;${T}
+void main(){vec2 m=vT;vec2 w=(vec2(tn(m,7.,1.),tn(m,7.,2.))-.5)*.10;float f=tn(m,6.,3.)*.42+tn(m,14.,4.)*.28+tn(m,31.,5.)*.18+tn(m,66.,6.)*.12;
+  vec3 a=pans(m+w,11.,5.,.35),b=pans(m+w*1.4,27.,6.,.35);float web=max(1.-smoothstep(.02,.17,a.x),.75*(1.-smoothstep(.02,.20,b.x)));
+  float d=0.;for(int k=0;k<3;k++){float n=k==0?22.:k==1?43.:76.;vec2 p=m*n,i=floor(p),q=fract(p)-.5;vec2 r=(h2(i,n,7.+float(k))-.5)*.6;float s=.10+.24*pow(hh(i,n,8.+float(k)),2.);d=max(d,(1.-smoothstep(s*.55,s,length(q-r)))*step(.35,hh(i,n,9.+float(k))));}
+  /* long threads the way of the wheel */
+  vec2 v=vec2(m.x*4.,m.y*38.),i=floor(v),u=fract(v);u=u*u*(3.-2.*u);
+  #define Q(x,y) hh(mod(i+vec2(x,y),vec2(4.,38.)),64.,12.)
+  float s1=mix(mix(Q(0.,0.),Q(1.,0.),u.x),mix(Q(0.,1.),Q(1.,1.),u.x),u.y);v=vec2(m.x*9.,m.y*90.);i=floor(v);u=fract(v);u=u*u*(3.-2.*u);
+  #define Q2(x,y) hh(mod(i+vec2(x,y),vec2(9.,90.)),128.,13.)
+  float s2=mix(mix(Q2(0.,0.),Q2(1.,0.),u.x),mix(Q2(0.,1.),Q2(1.,1.),u.x),u.y);o=vec4(f,web,d,s1*.55+s2*.45);}`;
+/* The waves a pressed line sends out over water this deep, worked out from how fast each length of wave runs (gravity, surface tension, the bottom) and how
+   soon it dies: the slope away from the line for every distance and every moment since */
+function waves(){const nx=384,ny=96,K=150,dk=1.05,D=[.05,.15,.40],half=mlHalf,h=new Uint16Array(nx*ny*2*3),SN=new Float32Array(nx*K),B=new Float32Array(K);
+  for(let i=0;i<nx;i++)for(let j=0;j<K;j++)SN[i*K+j]=Math.sin((j+.5)*dk*(i+.5)/nx*WL);
+  D.forEach((H,z)=>{const o=new Float32Array(nx*ny);let pk=0;for(let t=0;t<ny;t++){const T=(t+.5)/ny*WT;
+      for(let j=0;j<K;j++){const k=(j+.5)*dk,w=Math.sqrt((9.81*k+7.3e-5*k*k*k)*Math.tanh(k*H)),a=k*.030,b=a*.35;B[j]=(a*Math.exp(-a)+.10*b*Math.exp(-b))*Math.cos(w*T)*Math.exp(-(.30+.0016*k+2.4e-6*k*k)*T)*k;}
+      for(let i=0;i<nx;i++){let s=0;for(let j=0,q=i*K;j<K;j++)s+=B[j]*SN[q+j];o[t*nx+i]=-s;if(T>.25)pk=Math.max(pk,Math.abs(s));}}
+    for(let i=0;i<nx*ny;i++)h[(z*nx*ny+i)*2]=half(o[i]/pk);});
+  const G=R.G,T=G.texture(nx,ny,'rg16f',{layers:3});gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,T.t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,0,nx,ny,3,gl.RG,gl.HALF_FLOAT,h);return T;}
+function init(FSV,TILE,full){const G=R.G;tear=G.texture(512,512,'rgba8',{mips:true,wrap:'repeat',aniso:4});const f=G.target([tear]),P=G.program('trail tear',FSV,TEAR(TILE));full(P,f);gl.bindTexture(gl.TEXTURE_2D,tear.t);gl.generateMipmap(gl.TEXTURE_2D);G.delTarget(f);
+  const i=G.programs.indexOf(P);if(i>=0)G.programs.splice(i,1);gl.deleteProgram(P.p);line=waves();
+  vb=gl.createBuffer();vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,A,gl.DYNAMIC_DRAW);
+  for(let k=0;k<6;k++){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,4,gl.FLOAT,false,F*4,(k%3)*16+(k>2?F*4:0));gl.vertexAttribDivisor(k,1);}gl.bindVertexArray(null);
+  pW=G.program('trail waves',BANDV,WAVEF);pG=G.program('trail glow',BANDV,GLOWF);S.ready=true;}
+/* one place of one row, and its double where the row closes */
+function put(r,s,x,y,z,born,nx,nz,m,dep,wv,gl_,hw,join){const w=q=>{const o=q*F;X[q*2]=x;X[q*2+1]=z;A[o]=x-rox;A[o+1]=y;A[o+2]=z-roz;A[o+3]=born;A[o+4]=nx;A[o+5]=nz;A[o+6]=m;A[o+7]=dep;A[o+8]=wv;A[o+9]=gl_;A[o+10]=hw;A[o+11]=join;if(q<d0)d0=q;if(q>d1)d1=q;};w(r*NN+s);if(s===0)w(r*NN+N);}
+const cut=(r,s)=>{const w=q=>{A[q*F+11]=-1;if(q<d0)d0=q;if(q>d1)d1=q;};w(r*NN+s);if(s===0)w(r*NN+N);};
+/* at speed a tyre goes further in one slice than it is long, and its print would come out as dashes: the print alone (how flat, which way, how wet) is drawn on
+   between two places. The heights, which the driving reads, are not touched */
+function print(x0,z0,x1,z1,ux,uz,hw,wet){const C=MLS.C,d=Math.hypot(x1-x0,z1-z0),n=Math.ceil(d/C*1.3),m=Math.ceil(hw/C*1.3),th=2*Math.atan2(uz,ux),hc=Math.round(127.5+127*Math.cos(th)),hs=Math.round(127.5+127*Math.sin(th)),wt=wet>.05?MLS.clock-(1-wet)*90:-9999,lim=MLS.N-3;
+  for(let a=1;a<n;a++)for(let b=-m;b<=m;b++){const f=a/n,g=b/m*hw,i=Math.floor((x0+(x1-x0)*f-uz*g-MLS.x0)/C),j=Math.floor((z0+(z1-z0)*f+ux*g-MLS.z0)/C);if(i<2||j<2||i>lim||j>lim)continue;const T=mlTile(i>>6,j>>6,true),k=((j&63)<<6)|(i&63);if(T.pr[k]>=200)continue;
+    T.pr[k]=205;T.dr[k*2]=hc;T.dr[k*2+1]=hs;if(wt>T.wt[k])T.wt[k]=wt;mlDirtyT(T,k);}}
+/* a wheel, once in every slice of driving */
+function wheel(t,w,W,wd){if(!S.on)return;const now=MLS.clock;let r=w.__trail,q=S.rows[r];if(!q||q.w!==w){r=0;for(let i=1;i<NR;i++)if(S.rows[i].at<S.rows[r].at)r=i;q=S.rows[r];q.t=t;q.w=w;w.__trail=r;q.at=-99;if(q.h<0)q.h=0;}
+  const cp=w.cp,p=t.p,v=t.v,Wv=t.w,ry=cp[1]-p[1],qx=cp[0]-p[0],qz=cp[2]-p[2];let ux=v[0]+(Wv[1]*qz-Wv[2]*ry),uz=v[2]+(Wv[0]*ry-Wv[1]*qx),sp=Math.hypot(ux,uz);
+  if(sp<.4){const l=Math.hypot(w.f[0],w.f[2])||1;ux=w.f[0]/l;uz=w.f[2]/l;}else{ux/=sp;uz/=sp;}
+  const back=ux*w.f[0]+uz*w.f[2]<0&&sp<.4?-1:1,nx=-uz*back,nz=ux*back,slip=Math.abs(w.w*w.R-w.vl),side=sp*Math.sqrt(Math.max(0,1-Math.pow((ux*w.f[0]+uz*w.f[2])/(Math.hypot(w.f[0],w.f[2])||1),2)));
+  const load=Math.min(1.35,Math.max(.35,w.Fz/6200)),dep=Math.max(0,wd),move=sst(.25,3.5,sp),work=Math.min(1,.55*move+.5*sst(.8,6,slip)+.35*sst(.8,5,side));
+  /* water: fine crests where a finger or a hand of it lies; the deeper it is, the more the solved ripples carry alone */
+  const wv=dep>.004?sst(.4,4,sp)*(.5+.5*Math.min(1,sp/18))*(1-.6*sst(.10,.45,dep))*sst(.004,.03,dep):0,g=W.glow>.02?sst(.02,.45,W.glow)*load*work*(1-.5*sst(.35,1,dep)):0;
+  const y=dep>0?W.wl:cp[1]-MLS.h0+.01,hw=(w.front?t.c.tyreW:t.c.tyreWR)*.5,far=now-q.at>.07||Math.hypot(cp[0]-q.x,cp[2]-q.z)>1+sp*.1;if(!far){const g=Math.hypot(cp[0]-q.x,cp[2]-q.z);if(g>.3&&slip<3+sp*.2)print(q.x,q.z,cp[0],cp[2],ux,uz,hw,w.mlWet||0);}q.at=now;q.x=cp[0];q.z=cp[2];
+  if(g>.02)S.glowing=now;if(wv>.02)S.waving=now;{const L=S.lit.get(t)||[0,0];if(g>L[w.front?0:1])L[w.front?0:1]=g;S.lit.set(t,L);}
+  if(far){const s=(q.h+1)%N;cut(r,(s+2)%N);put(r,s,cp[0],y,cp[2],now,nx,nz,q.m,dep,wv,g,hw,-1);q.h=(s+1)%N;q.cx=cp[0];q.cz=cp[2];q.c=now;q.nx=nx;q.nz=nz;put(r,q.h,cp[0],y,cp[2],now,nx,nz,q.m,dep,wv,g,hw,1);cut(r,(q.h+1)%N);return;}
+  const d=Math.hypot(cp[0]-q.cx,cp[2]-q.cz),turn=nx*q.nx+nz*q.nz;if(d<.02&&now-q.c<.5){if(g>q.g)q.g=g;return;}
+  put(r,q.h,cp[0],y,cp[2],now,nx,nz,q.m+d,dep,wv,g,hw,1);
+  if(d>.10&&(now-q.c>=.0385||turn<.993)||now-q.c>=.5){q.m=(q.m+d)%4096;q.cx=cp[0];q.cz=cp[2];q.c=now;q.nx=nx;q.nz=nz;q.h=(q.h+1)%N;put(r,q.h,cp[0],y,cp[2],now,nx,nz,q.m,dep,wv,g,hw,1);cut(r,(q.h+1)%N);}}
+const MW={};
+function car(t){if(S.on)for(const w of t.wheels)if(w.contact&&w.mlOn){const W=mlWeights(w.cp[0],w.cp[2],MW);wheel(t,w,W,w.mlWd);}}
+/* the picture: called with the target bound and empty. True if anything was painted */
+function paint(U,w,h,gate){if(!S.ready||!S.on)return false;const now=MLS.clock,wv=!S.off.wave&&now-S.waving<WT,gw=!S.off.glow&&gate>0&&now-S.glowing<GLOW_LEN;if(now<S.glowing-1)S.glowing=-99;if(now<S.waving-1)S.waving=-99;if(!wv&&!gw)return false;
+  if(rox!==RO[0]||roz!==RO[2]){rox=RO[0];roz=RO[2];for(let i=0;i<NN*NR;i++){A[i*F]=X[i*2]-rox;A[i*F+2]=X[i*2+1]-roz;}d0=0;d1=NN*NR-1;}
+  gl.bindVertexArray(vao);if(d1>=d0){gl.bindBuffer(gl.ARRAY_BUFFER,vb);
+    /* only the few places that are new, row by row */
+    if(d1-d0>NN*2)for(let r=0;r<NR;r++){const q=S.rows[r];if(d1-d0>=NN*NR-1||q.at>now-.2){const a=r*NN;gl.bufferSubData(gl.ARRAY_BUFFER,a*F*4,A,a*F,NN*F);}}else gl.bufferSubData(gl.ARRAY_BUFFER,d0*F*4,A,d0*F,(d1-d0+1)*F);d0=1e9;d1=-1;}
+  const G=R.G,Y=MLS.h0-RO[1],M=U.uVP;for(let i=0;i<16;i++)mat[i]=M[i];for(let i=0;i<4;i++)mat[12+i]+=M[4+i]*Y;
+  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);const go=(P,k,len,tx)=>{G.use(P);G.uni(P,'uVP',mat);G.uni(P,'uK',[now,len,k,0]);G.uni(P,'uPx',[w*.5,h*.5]);if(k)G.uni(P,'uLen',GLOW_LEN);G.tex(P,tx);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,NN*NR-1);GLC.n++;};
+  if(wv)go(pW,0,WT,{uL:line,uTear:tear});if(gw)go(pG,1,GLOW_LEN,{uTear:tear});
+  gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(null);return true;}
+const mat=new Float32Array(16);
+/* the light on the truck from below: how much its front and its back axle glow now, quickly up and slowly down */
+const seen=new WeakMap();
+function under(t,dt){const L=S.lit.get(t);let q=seen.get(t);if(!q)seen.set(t,q=[0,0]);for(let i=0;i<2;i++){const a=L?L[i]:0;q[i]+=(a-q[i])*(1-Math.exp(-dt/(a>q[i]?.06:.28)));if(L)L[i]=0;}return q;}
+return Object.assign(S,{init,car,paint,under,rows:S.rows,data:()=>({A,X,N,NN,F})});})();
 const SHEET=(()=>{
 let GL=`/* ---- the vertex shader: squares of 16 x 16 cells, each as big as it is far away. A square's points slide onto the next coarser grid before the coarser square takes
    over (uv: which corner, k: how far it has slid), so there is no crack and nothing pops ---- */
@@ -14894,7 +15002,7 @@ void main(){
   /* where a wheel has dug, thrown up a lip or broken an edge the ground lies in lumps and crumbs */
   float rough_=clamp(churn*1.15+length(rs)*1.3+max(rut,0.)*14.,0.,1.)*(1.-smoothstep(.02,.07,fp))*wk;
   if(rough_>.02){vec4 a=textureGrad(uMat,vec3(vec2(wp.y,-wp.x)/3.7,1.),vec2(gx.y,-gx.x)/3.7,vec2(gy.y,-gy.x)/3.7),b=textureGrad(uMat,vec3(wp/2.3+.31,3.),gx/2.3,gy/2.3);
-    m.x+=((a.r-.5)*.052+(b.r-.4)*.020)*rough_;m.zw+=(vec2(-(a.a-.5),a.b-.5)*4.2+(b.ba-.5)*2.2)*rough_;m.y+=((a.g-.6)*.9+(b.g-.5)*.6)*rough_;}
+    float ka=1.-.82*sand;/* (sand falls in crumbs and does not crack) */m.x+=((a.r-.5)*.052*ka+(b.r-.4)*.026)*rough_;m.zw+=(vec2(-(a.a-.5),a.b-.5)*4.2*ka+(b.ba-.5)*3.0)*rough_;m.y+=((a.g-.6)*.9*ka+(b.g-.5)*.7)*rough_;}
   float gk=1.-smoothstep(.004,.016,fp);vec4 gr=vec4(.5);
   if(gk>0.){gr=textureGrad(uMat,vec3(wp+off,3.),gx,gy);m.zw+=(gr.ba-.5)*gk*mix(.55,1.5,clamp(churn*1.4,0.,1.));m.x+=(gr.r-.5)*.005*gk;}
   /* the tyre's print: bars across the way it rolled */
@@ -14948,7 +15056,9 @@ void main(){
     if(uMi.x>.5){vec2 u0=gl_FragCoord.xy/uRes;float A0=textureLod(uMir,u0,0.).a,D0=A0>1.4&&A0<4e4?dist*max(A0/vCur.w-1.,0.):60.;vec2 u=mirAt(vP,R,D0);if(u.x>.001&&u.x<.999&&u.y>.001&&u.y<.999){vec4 c=textureLod(uMir,u,0.);if(c.a>1.4&&c.a<4e4){mir=min(c.rgb,vec3(60.));D=max(D0,.5);}}}
     col+=mir*wm;}
   /* ---- the blue: churned glow mud, and the water over it */
-  if(wa.a>0.){float I=wa.a*uGw.w*(1.-.55*cover*(1.-press));col+=uGw.rgb*vec3(mix(.25,1.,smoothstep(.2,1.4,I)),mix(.50,1.,smoothstep(.1,1.1,I)),1.)*I;}
+  if(uGw.w>0.){float J=wa.a*(1.-.25*cover*(1.-press))*mix(1.,.62+.76*gr.r,gk*.8),H=textureLod(uWake,gl_FragCoord.xy/uRes,3.2).a*.16+textureLod(uWake,gl_FragCoord.xy/uRes,4.6).a*.20;
+    /* turquoise where it is strong, a deep blue where it is weak, nearly white where the wheel has only just been; and round it a shimmer in the water */
+    if(J+H>.002){vec3 g=mix(vec3(.015,.13,.85),vec3(.045,.62,.95),smoothstep(.05,.62,J))*J+vec3(.42,.50,.42)*max(J-1.05,0.)*.8;col+=(g+vec3(.004,.085,.75)*H*(.55+.45*wm))*uGw.w;}}
   col=fogOver(col,vP,dist);
   if(any(equal(floatBitsToUint(col)&uvec3(0x7f800000u),uvec3(0x7f800000u))))col=vec3(0.);
   oCol=vec4(min(col,vec3(6e4)),clamp(vCur.w,0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),0.);
@@ -14960,7 +15070,7 @@ void main(){
 `;
 const cut=(a,b)=>{const i=GL.indexOf('//@'+a+'\n')+a.length+4,j=b?GL.indexOf('//@'+b+'\n'):GL.length;return GL.slice(i,j);};
 const S={on:true,ready:false,mirroring:false,mir:0,tris:0,squares:0,P:null,PP:null,gate:0,glow:0,off:{mirror:false,wake:false}};
-const LV={mobile:{K:72,fin:9,mir:.27,wake:.27,mat:1024,an:2},low:{K:84,fin:9,mir:.30,wake:.3,mat:1024,an:4},medium:{K:110,fin:10,mir:.40,wake:.4,mat:1024,an:8},high:{K:140,fin:10,mir:.5,wake:.5,mat:1024,an:8}};
+const LV={mobile:{K:72,fin:9,mir:.27,wake:.60,mat:1024,an:2},low:{K:84,fin:9,mir:.30,wake:.66,mat:1024,an:4},medium:{K:110,fin:10,mir:.40,wake:.75,mat:1024,an:8},high:{K:140,fin:10,mir:.5,wake:1,mat:1024,an:8}};
 const lv=()=>LV[GFX.level]||LV.high;
 const ROOT=16384,CELLS=16;                                /* the biggest square, and how many cells across each square has */
 /* ---------- pictures made once ---------- */
@@ -15024,7 +15134,7 @@ function init(){G=R.G;
   vao=gl.createVertexArray();gl.bindVertexArray(vao);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   vbI=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbI);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(1,1);
   ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);S.n=I.length;gl.bindVertexArray(null);
-  blank=G.texture(1,1,'rgba16f',{filter:'nearest'});bake();pR=G.program('sheet ripples',FSV,RIPF);pW=G.program('sheet wake',WKV,WKF);programs();S.ready=true;}
+  blank=G.texture(1,1,'rgba16f',{filter:'nearest'});bake();pR=G.program('sheet ripples',FSV,RIPF);pW=G.program('sheet wake',WKV,WKF);programs();TRAIL.init(FSV,TILE,full);S.ready=true;}
 function programs(){const H=rutShaders(),sk=H.SKY_FS,stars=sk.slice(sk.indexOf('uniform vec3 uSunDisc'),sk.indexOf('vec3 skyPicture(')),d=landDefs();delete d.LEAN_D;delete d.LEAN_N;
   const GROUND=cut('GROUND_','FS'),old=[S.P,S.PP],V=cut('VS','GROUND_').replace('//@GROUND\n',GROUND),FS=cut('FS').replace('//@GROUND\n',GROUND);
   S.P=G.program('sheet',V,H.HEAD+stars+FS,d);S.PP=G.program('sheetProbe',V,H.HEAD+stars+FS,Object.assign({PROBE:1},d));
@@ -15049,6 +15159,8 @@ function numbers(){const on=MLS.ready?1:0,cs=MLS.T*MLS.C,wx=MLS.x0+(MLS.wc[0]+.5
   uPo[0]=RO[0];uPo[1]=RO[2];uPt[0]=c.p[0]-RO[0];uPt[1]=c.p[2]-RO[2];
   /* the water by the hour: how much of a mirror (less at noon, or the turquoise is gone; far more from above at night, so that you drive among the stars) */
   const day=sst(-3,14,q.e),night=1-sst(-12,-3,q.e),env=R.U.uRain||0;uWa.set([.8+1.6*env,.03+.97*day,sst(6,24,q.e),1-.45*sst(18,60,q.e)]);uMi[2]=(1-.45*sst(18,60,q.e))*(1+9*night);uMi[3]=1-.86*night;
+  /* how bright the blue is: none under the sun, and the less the darker the night, because the eye opens (as in the film) */
+  S.gate=1-sst(-10,-4,q.e);{const l=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],m=(l(SKY.skyHor)+l(SKY.ambUp))*.5;if(TRAIL.force)S.gate=1;S.glow=TRAIL.off.glow?0:S.gate*TRAIL.k*Math.max(.12,Math.min(6,2.8*Math.pow(Math.max(m,0)/.23,.68)));}
   uGw.set([.05,.55,1,S.glow]);}
 function uniforms(P,U,texs,K){G.use(P);G.set(P,U);G.tex(P,texs);uPc[0]=K;for(const [k,v] of [['uPl',uPl],['uPw',uPw],['uPq',uPq],['uPi',uPi],['uPf',uPf],['uPt',uPt],['uWa',uWa],['uMi',uMi],['uGw',uGw],['uPc',uPc],['uPo',uPo]])G.uni(P,k,v);
   G.tex(P,{uNoi:noise,uRip:ripT,uWake:wkT||blank,uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});}
@@ -15071,11 +15183,11 @@ function mirror(R,U){S.mir=0;const c=CAM.last,t=GAME.car;if(S.off.mirror||!c||!t
   try{TK.forEach(k=>{k.drawPrev=k.mirPrev||(k.mirPrev={});});CARHOOK.opaque(R,U2,texs);const n0=APP.carTris;LAND.mirror(R,U2,texs,q);APP.carTris=n0;const Ps=G.use(R.P.sky);G.set(Ps,U2);mlVista(R,Ps);G.fullscreen();S.mir=1;}
   finally{S.mirroring=false;TK.forEach((k,i)=>{k.drawPrev=kept[i];});gl.frontFace(gl.CCW);gl.disable(gl.SCISSOR_TEST);}}
 /* ---------- the picture of the touched water ---------- */
-function wake(R,U){const w=Math.max(64,Math.round(R.W*lv().wake)),h=Math.max(32,Math.round(R.H*lv().wake));if(wkW!==w*10000+h){wkW=w*10000+h;G.del(wkT);G.delTarget(wkF);wkT=G.texture(w,h,'rgba16f');wkF=G.target([wkT]);S.wkClean=false;}
-  const q=MLRP,c=GAME.car;HCstream.active=!!(q.on&&q.mesh&&q.quiet<1.5&&q.peak>.003&&!c.rt);if(!HCstream.active&&S.wkClean)return;
-  G.bind(wkF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);S.wkClean=true;if(!HCstream.active)return;S.wkClean=false;
+function wake(R,U){const w=Math.max(64,Math.round((R.iw||R.W)*lv().wake)),h=Math.max(32,Math.round((R.ih||R.H)*lv().wake));if(wkW!==w*10000+h){wkW=w*10000+h;G.del(wkT);G.delTarget(wkF);wkT=G.texture(w,h,'rgba16f',{mips:true});wkF=G.target([wkT]);S.wkClean=false;}
+  const q=MLRP,c=GAME.car;HCstream.active=!!(q.on&&q.mesh&&q.quiet<1.5&&q.peak>.003&&!c.rt);const tr=MLS.ready&&!c.rt&&!S.off.wake&&(MLS.clock-TRAIL.waving<7||S.glow>0&&MLS.clock-TRAIL.glowing<TRAIL.LEN);if(!HCstream.active&&!tr&&S.wkClean)return;
+  G.bind(wkF);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);S.wkClean=!HCstream.active&&!tr;const mip=()=>{gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,wkT.t);gl.generateMipmap(gl.TEXTURE_2D);};if(S.wkClean)mip();if(tr&&!HCstream.active){TRAIL.paint(U,w,h,S.glow);mip();}if(!HCstream.active)return;
   if(q.dirty&&q.u0<=q.u1){const a=q.u0*q.n,m=(q.u1-q.u0+1)*q.n;gl.bindBuffer(gl.ARRAY_BUFFER,q.mesh.bufs[2]);gl.bufferSubData(gl.ARRAY_BUFFER,a*16,q.col,a*4,m*4);q.u0=1;q.u1=0;}q.dirty=false;
-  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);G.use(pW);G.uni(pW,'uVP',U.uVP);G.uni(pW,'uAt',[q.ox-RO[0],MLS.h0+q.lv-RO[1],q.oz-RO[2]]);drawMesh(q.mesh);gl.bindVertexArray(null);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);}
+  gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);G.use(pW);G.uni(pW,'uVP',U.uVP);G.uni(pW,'uAt',[q.ox-RO[0],MLS.h0+q.lv-RO[1],q.oz-RO[2]]);drawMesh(q.mesh);gl.bindVertexArray(null);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);if(tr)TRAIL.paint(U,w,h,S.glow);mip();}
 const it={
   before(R,s){if(!S.on||!S.ready||showActive()||!GAME.car)return;if(levelMade!==GFX.level)programs();numbers();const U=R.U;
     for(let i=0;i<RW;i++){const w=W0[i];waves[i*4]=w[0];waves[i*4+1]=w[1];waves[i*4+2]=w[2];waves[i*4+3]=(w[3]-w[4]*APP.t)%6.2831853;}G.use(pR);G.uni(pR,'uW',waves);full(pR,ripF);gl.bindTexture(gl.TEXTURE_2D,ripT.t);gl.generateMipmap(gl.TEXTURE_2D);
@@ -15775,7 +15887,7 @@ async function hcSpeedTest(quick){
   /* (drawn flat out, a few frames at a time, then one dot read back: that waits until the chip has really finished) */
   const fin=()=>{R.G.bind(null,[0,0,R.canvas.width,R.canvas.height]);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);};
   const time=async ms=>{let n=4,T=0,N=0,J=0;render(1/60);fin();await wait(0);for(let b=0;T<ms||b<2;b++){const a=performance.now();for(let i=0;i<n;i++)render(1/60);J+=performance.now()-a;fin();const d=performance.now()-a;T+=d;N+=n;n=Math.max(2,Math.min(10,Math.round(90/(d/n))));await wait(0);if(quick&&b)break;}return {ms:T/N,js:J/N};};
-  const go=async(id,s)=>{const q=RC_STARTS.find(a=>a.id===id).at();placeCar(q[0],q[1],q[2]);TEST_IN={steer:0,thr:0,brk:1,hb:1};GAME.hold=false;await wait(quick?500:s*1000);GAME.hold=true;};
+  const go=async(id,s)=>{const q=(id==='blue'?hcAt(260,1790,1.571):RC_STARTS.find(a=>a.id===id).at)();placeCar(q[0],q[1],q[2]);TEST_IN={steer:0,thr:0,brk:1,hb:1};GAME.hold=false;await wait(quick?500:s*1000);GAME.hold=true;};
   const flat=()=>{RESO.enabled=false;R.timer=null;if(HCSELF.b)hcTuneSet(0);R.resize(PIC.w,PIC.h,RESO.max);R.resetTAA=true;};
   try{
     O.chip=mlGpuName()||'not named';O.hz=RESO.hz;O.dpr=window.devicePixelRatio||1;O.tier=GFX.level;
@@ -15783,21 +15895,22 @@ async function hcSpeedTest(quick){
     let k=0;const full=await time(700);O.js=full.js;const cost=async(name,set,un)=>{say2('Open Flats, without '+name,.16+.07*k++);set();await time(150);const q=await time(600);un();O.parts[name]=q.ms;};
     const off=n=>[()=>{DEVW.off[n]=true;PRB.fresh=CSM.fresh=true;},()=>{DEVW.off[n]=!!was.off[n];PRB.fresh=CSM.fresh=true;}];
     await cost('the palms',...off('trees'));await cost('shadows',...off('shadows'));await cost('reflections',...off('refl'));
-    await cost('30% of the sharpness',()=>R.resize(PIC.w,PIC.h,RESO.max*.7),()=>R.resize(PIC.w,PIC.h,RESO.max));
+    await cost('the mirror',()=>{SHEET.off.mirror=true;},()=>{SHEET.off.mirror=false;});await cost('30% of the sharpness',()=>R.resize(PIC.w,PIC.h,RESO.max*.7),()=>R.resize(PIC.w,PIC.h,RESO.max));
     const again=await time(500);O.ms['Open Flats']=(full.ms+again.ms)/2;
     for(const [id,name] of [['mirror','The Lagoon'],['jumps','Palm Road']]){say2(name,.5+.07*k++-.28);await go(id,3);flat();O.ms[name]=(await time(700)).ms;}
+    say2('The Blue Mud',.66);await go('blue',.5);TRAIL.force=1;GAME.hold=false;TEST_IN={steer:.35,thr:1,brk:0,hb:0};await wait(quick?800:3000);GAME.hold=true;flat();{const a=(await time(500)).ms;TRAIL.off.glow=true;const b=(await time(500)).ms;TRAIL.off.glow=false;O.ms['The Blue Mud']=a;O.blue=a-b;}TRAIL.force=0;
     /* the drive: the automatic resolution back on, straight out over the flats */
     say2('Driving',.72);R.timer=was.timer;RESO.enabled=true;RESO.scale=RESO.max;RESO.gpuSm=-1;await go('grass',1.5);
-    TEST_IN={steer:0,thr:.75,brk:0,hb:0};GAME.hold=false;HCST.n=0;HCST.fr=[];$('hcst').style.background='transparent';await wait(quick?1500:3000);HCST.fr=[];await wait(quick?1500:8000);const F=HCST.fr.slice(1).sort((a,b)=>b-a);HCST.fr=null;
+    TEST_IN={steer:0,thr:.75,brk:0,hb:0};GAME.hold=false;HCST.n=0;HCST.fr=[];$('hcst').style.background='transparent';await wait(quick?1500:3000);HCST.fr=[];HCST.pr=[];await wait(quick?1500:8000);{const p=HCST.pr.slice().sort((a,b)=>b-a);O.pw=p[Math.floor(p.length*.02)]||0;HCST.pr=null;}const F=HCST.fr.slice(1).sort((a,b)=>b-a);HCST.fr=null;
     O.fps=F.length?1000*F.length/F.reduce((a,b)=>a+b,0):0;O.worst=F.length?F[Math.floor(F.length*.02)]:0;O.aim=RESO.hz/RESO.div;O.sharp=RESO.scale/RESO.max;O.mph=t.speed*2.237;O.gpu=R.gpuMs;O.src=R.gpuSrc;
   }catch(e){console.warn('speed test',e);O.err=String(e&&e.message||e);gone=true;}
-  APP.cam=was.cam;TEST_IN=null;GAME.hold=false;R.timer=was.timer;RESO.enabled=was.en;RESO.gpuSm=-1;RESO.scale=Math.min(was.scale,RESO.max);Object.assign(DEVW.off,{trees:!!was.off.trees,shadows:!!was.off.shadows,refl:!!was.off.refl});if(was.step&&HCSELF.b)hcTuneSet(was.step);
+  TRAIL.force=0;TRAIL.off.glow=false;SHEET.off.mirror=false;HCST.fr=HCST.pr=null;APP.cam=was.cam;TEST_IN=null;GAME.hold=false;R.timer=was.timer;RESO.enabled=was.en;RESO.gpuSm=-1;RESO.scale=Math.min(was.scale,RESO.max);Object.assign(DEVW.off,{trees:!!was.off.trees,shadows:!!was.off.shadows,refl:!!was.off.refl});if(was.step&&HCSELF.b)hcTuneSet(was.step);
   try{R.resize(PIC.w,PIC.h,RESO.scale);placeCar(was.x,was.z,was.yaw);}catch(e){}
   O.noise=HCNP.pick+(HCNP.table?` (${HCNP.maths} / ${HCNP.table})`:'');HCST.out=O;HCST.on=false;const f1=v=>v<100?v.toFixed(1):v.toFixed(0),row=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid #2b2f38;padding:4px 0"><span>${a}</span><b style="white-space:nowrap">${b}</b></div>`,g=O.ms['Open Flats']||0;
   hcstCard(`<b style="font-size:17px">Speed test · Salt Pan ${O.ver}</b><div style="opacity:.72;margin:2px 0 8px">${String(O.chip).replace(/[<&]/g,'')} · ${O.hz} Hz · ${O.tier}</div>`+(gone?`<div>It stopped early: ${String(O.err).replace(/[<&]/g,'')}</div>`:
-    row('Driving',`${Math.round(O.fps)} of ${Math.round(O.aim)} frames a second`)+row('Slowest frames',f1(O.worst)+' ms')+row('Sharpness while driving',Math.round(O.sharp*100)+'%')+
+    row('Driving',`${Math.round(O.fps)} of ${Math.round(O.aim)} frames a second`)+row('Slowest frames',f1(O.worst)+' ms')+row('Of that the processor, at most',f1(O.pw||0)+' ms')+row('Sharpness while driving',Math.round(O.sharp*100)+'%')+
     `<div style="margin:10px 0 2px;opacity:.72">One frame at full sharpness (${O.res})</div>`+Object.entries(O.ms).map(([a,b])=>row(a,f1(b)+' ms')).join('')+
-    '<div style="margin:10px 0 2px;opacity:.72">What it saves on the flats to go without</div>'+Object.entries(O.parts).map(([a,b])=>row(a[0].toUpperCase()+a.slice(1),f1(Math.max(0,g-b))+' ms')).join('')+
+    '<div style="margin:10px 0 2px;opacity:.72">What it saves on the flats to go without</div>'+Object.entries(O.parts).map(([a,b])=>row(a[0].toUpperCase()+a.slice(1),f1(Math.max(0,g-b))+' ms')).join('')+(O.blue===undefined?'':row('The blue, in its mud',f1(Math.max(0,O.blue))+' ms'))+
     `<div style="margin-top:8px;opacity:.72;font-size:12px">processor ${f1(O.js||0)} ms · chip ${O.gpu>0?f1(O.gpu)+' ms ('+O.src+')':'not reported'} · noise ${O.noise}</div>`)+'<div style="margin-top:8px">Send Claude a screenshot of this card.</div>',true);
   return O;}
 /* ---------- a slow frame rate at the lowest render scale: say so once ---------- */
@@ -16886,6 +16999,8 @@ function carLights(t,L){
   const brake=t.brkIn>.05;
   if(APP.lights||brake){const back=V3.norm([-F[0]-U[0]*.35,-F[1]-U[1]*.35,-F[2]-U[2]*.35]);
     for(const z of [-.66,.66])L.dyn.push({pos:at(xr,y,z),r:brake?11:6,col:brake?(SKY.lightsOn?[1.2,.029,.014]:[.3,.007,.004]):[.9,.02,.01],type:1,dir:back,cosO:Math.cos(1.3)});}
+  if(SHEET.glow>0){const q=TRAIL.under(t,Math.min(.1,LAND.dt||1/60));for(let i=0;i<2;i++){const k=q[i]*SHEET.glow*TRAIL.up,A=t.wheels[i*2].cp,B=t.wheels[i*2+1].cp;
+    if(k>.004&&A&&B)L.dyn.push({pos:[(A[0]+B[0])/2-RO[0],(A[1]+B[1])/2+.16-RO[1],(A[2]+B[2])/2-RO[2]],r:3.2,col:[.05*k,.55*k,k],type:0});if(k>.004&&i&&A&&B)L.dyn.push({pos:[(A[0]+B[0])/2-F[0]*1.95-RO[0],(A[1]+B[1])/2+.10-RO[1],(A[2]+B[2])/2-F[2]*1.95-RO[2]],r:3.4,col:[.02*k,.30*k,.55*k],type:0});}}
   if(SKY.lightsOn&&t.build.underglow&&t.build.glow){const g=t.build.glow;L.dyn.push({pos:at(0,.15,0),r:7,col:[g[0]*5*LK*.5,g[1]*5*LK*.5,g[2]*5*LK*.5],type:0});}
 }
 /* the farms' yard lights, the diner's and the like that come with the chunks round the car: the nearest few */
@@ -17661,7 +17776,7 @@ function setDetail(id){APP.detail=id;saveGame();}
 let LAST=0,LAST_RAW=0;
 const HCBEAT={x:0,t:0,up:0,lock:0,at:-1e9};
 const hcBeat0=()=>touchy&&RESO&&RESO.hz>=85?2:RESO?RESO.divFor('auto'):1;
-function hcBeat(dt){const B=HCBEAT;if(GAME.state!=='drive'||!RESO||!RESO.enabled||HCphoto.open||GAME.hold||dt>.5||APP.fpsMode&&APP.fpsMode!=='auto'||HCS.area>2)return;B.lock-=dt;const k=hcBeat0(),f=APP.fps||0;
+function hcBeat(dt){const B=HCBEAT;if(GAME.state!=='drive'||!RESO||!RESO.enabled||HCphoto.open||GAME.hold||dt>.5||APP.fpsMode&&APP.fpsMode!=='auto')return;if(!B.met&&(B.w=(B.w||0)+dt)>1){B.met=true;if(touchy&&RESO.hz<85&&RESO.hz>=50){B.x=1;B.at=APP.t;}}if(HCS.area>2)return;B.lock-=dt;const k=hcBeat0(),f=APP.fps||0;
   if(!B.x){const bad=RESO.scale<=RESO.min+.051&&HCSELF.step>=3&&f<RESO.hz/k*.86&&RESO.hz/(k+1)>=29;B.t=bad?B.t+dt:Math.max(0,B.t-dt);if(B.t>6){B.t=0;B.up=0;B.x=1;B.at=APP.t;}return;}
   /* (the chip's time at the softest picture, by the pixels it draws now: would it fit the quicker beat with room to spare?) */
   const g=RESO.gpuSm,q=RESO.min/Math.max(RESO.scale,.1),fits=g>0&&g*(.35+.65*q*q)<1000/RESO.hz*k*.55;B.up=fits&&B.lock<=0?B.up+dt:0;if(B.up>30){if(APP.t-B.at<90)B.lock=300;B.x=0;B.t=0;B.up=0;}}
@@ -17669,11 +17784,11 @@ const fpsDivisor=()=>APP.fpsMode==='auto'||!APP.fpsMode?hcBeat0()+HCBEAT.x:Math.
 function frame(ts){
   requestAnimationFrame(frame);
   if(RESO){if(LAST_RAW)RESO.noteVsync(ts-LAST_RAW);LAST_RAW=ts;const k=fpsDivisor();RESO.setDivisor(k);const per=1000/RESO.hz;if(k>1&&LAST&&ts-LAST<k*per-per*.5)return;}
-  if(HCST.fr&&LAST)HCST.fr.push(ts-LAST);let dt=Math.min(.05,LAST?(ts-LAST)/1000:1/60);LAST=ts;if(!HCphoto.open){dt*=hcSlow(dt);APP.t+=dt;}
+  if(HCST.fr&&LAST)HCST.fr.push(ts-LAST);const JS0=performance.now();let dt=Math.min(.05,LAST?(ts-LAST)/1000:1/60);LAST=ts;if(!HCphoto.open){dt*=hcSlow(dt);APP.t+=dt;}
   /* (a test can hold the loop still and draw frames itself) */
   perfBegin();
   if(HCphoto.open){try{hcRefresh(dt);}catch(e){hcInspect(false);console.error(e);}}else if(!GAME.hold)try{step(dt);GAME.voice.flame=Math.max(0,GAME.voice.flame-dt*9);render(dt);const ts0=performance.now();if(showActive())showSound(dt);else if(CAM.last){soundUpdate(CAM.last,dt);raceSound(CAM.last);policeSound(CAM.last);ambSound(CAM.last,dt);rcSaltTick(GAME.car);}psT(PS_SOUND,ts0);drsStep(dt);}catch(e){console.error(e);}
-  perfEnd(dt);APP.fps=lerp(APP.fps,1/Math.max(dt,1e-3),.05);gfxWatch(dt);mlSoilPromote();perfReadout();
+  perfEnd(dt);if(HCST.fr)(HCST.pr||(HCST.pr=[])).push(performance.now()-JS0);APP.fps=lerp(APP.fps,1/Math.max(dt,1e-3),.05);gfxWatch(dt);mlSoilPromote();perfReadout();
   if((APP.t*4|0)!==(APP.st4|0)){APP.st4=APP.t*4;$('stat').textContent=fmt(APP.tris/1000)+'k tris · '+APP.fps.toFixed(0)+' fps · '+WORLD.chunks.size+' chunks';}
 }
 /* =====================================================================================
@@ -23228,7 +23343,7 @@ window.__mlt={ML_PLAY};
    driving screen: no O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place). (N2O was off it too; it is there
    now, on the SUV that has it.)
    ===================================================================================== */
-const ML_BUILD='Salt Pan · step 5';
+const ML_BUILD='Salt Pan · step 6';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const hcAt=(u,v,yaw)=>()=>[WG.mlA.x+u,WG.mlA.z+v,yaw];
 const RC_STARTS=[{id:'trail',name:'Beach Camp',at:()=>[HOME[0],HOME[1],HOME[2]]},{id:'jumps',name:'Palm Road',at:hcAt(640,-90,1.15)},{id:'mirror',name:'The Lagoon',at:hcAt(250,-150,.42)},{id:'dunes',name:'Jump Dunes',at:hcAt(372,440,0)},{id:'grass',name:'Open Flats',at:hcAt(0,900,-.98)},{id:'mud',name:'Mud Country',at:hcAt(-228,598,-2.78)}];
@@ -24649,10 +24764,10 @@ function mlStep(dt,t,last=dt){
   hcSuspension(dt,t);mlSettle(dt);mlFillTick();if(t===GAME.car)FLATS.tick(t);mlWindow();if(!(RC.core=WG.rcTd(t.p[0],t.p[2])<290))mlUpload();
 }
 /* (Look 9) the soil under the car, and under the other SUV, for one slice of driving: a sixtieth of a second or less */
-function mlCars(dt,t){MLS.clock+=dt;mlStepCar(dt,t);
+function mlCars(dt,t){MLS.clock+=dt;mlStepCar(dt,t);TRAIL.car(t);
   /* (Mud Lab 9) the other SUV, while it's on the physics (strapped, or beside you: src/ml-recover.js): the same soil
      under its tyres; the readouts stay yours */
-  {const o=mlrLive();if(o){const k=[MLS.wd,MLS.buoy,MLS.plough,MLS.res,GAME.dirt];mlStepCar(dt,o);o.mlDirt=Math.min(1,(o.mlDirt||0)+Math.max(0,GAME.dirt-k[4]));MLS.wd=k[0];MLS.buoy=k[1];MLS.plough=k[2];MLS.res=k[3];GAME.dirt=k[4];}}}
+  {const o=mlrLive();if(o){const k=[MLS.wd,MLS.buoy,MLS.plough,MLS.res,GAME.dirt];mlStepCar(dt,o);TRAIL.car(o);o.mlDirt=Math.min(1,(o.mlDirt||0)+Math.max(0,GAME.dirt-k[4]));MLS.wd=k[0];MLS.buoy=k[1];MLS.plough=k[2];MLS.res=k[3];GAME.dirt=k[4];}}}
 function mlSlice(dt,t){if(WG.mlA&&!MLS.off&&MLS.ready&&t&&!t.rt)mlCars(dt,t);}
 /* one vehicle's tyres and belly on the soil, for this frame */
 function mlStepCar(dt,t){
