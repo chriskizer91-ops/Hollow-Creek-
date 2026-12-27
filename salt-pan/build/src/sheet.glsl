@@ -78,7 +78,7 @@ void main(){vec3 E=uCam-vP;float d=length(E);vec3 V=E/d;float wk;vec4 g=spGround
   vec4 m=textureLod(uMLs1,(vP.xz-uPl.xy)*uPl.z+uPf.xy,0.);float cr=max(g.w,0.);
   vec3 al=C_SAND*m.a+C_MUD*m.g+C_RED*m.r+C_PEAT*m.b+C_SALT*cr;float t=dot(m,vec4(1.))+cr;al=(al+C_GREEN*max(1.-t,0.))/max(t,1.)*(dep>0.?.62:1.);
   Surf s;s.P=vP;s.V=V;s.N=vec3(0,1,0);s.Nc=s.N;s.diff=al;s.F0=vec3(.02);s.rough=.6;s.ao=1.;s.clear=0.;s.clearR=.05;s.spec=0.;s.trans=0.;
-  if(dep>0.){vec3 th=exp(-vec3(2.3,.42,.12)*2.1*pow(dep,.62));s.diff=al*th+mix(vec3(.022,.27,.32),vec3(.008,.085,.20),smoothstep(.55,1.7,dep))*(1.-th.r)*uWa.y;s.diff=mix(s.diff,C_MUD*.5,clamp(m.g+m.r+m.b,0.,1.)*.55*(1.-exp(-dep*12.)));}
+  if(dep>0.){vec3 th=exp(-vec3(2.3,.42,.12)*2.1*pow(dep,.62));s.diff=al*th+mix(vec3(.022,.27,.32),vec3(.008,.085,.20),smoothstep(.55,1.7,dep))*(1.-th.r)*uWa.y;s.diff=mix(s.diff,C_MUD*.5,max(clamp(m.g+m.r+m.b,0.,1.)*.55,smoothstep(.08,.30,g.y)*.9)*(1.-exp(-dep*12.)));}
   vec3 c=directAll(s,gl_FragCoord.xy,d)+skyFill(1.)*s.diff;if(dep>0.){vec3 R=reflect(-V,vec3(0,1,0));c=mix(c,skyDome(R,2.),clamp(fres(V.y)*uWa.w,0.,1.));}
   oCol=vec4(fogOver(c,vP,d),1.);}
 #else
@@ -144,6 +144,8 @@ void main(){
   if(uWa.z>0.&&cover<1.&&fp<.12){float c1=texture(uRip,wp/3.1+t*vec2(.010,.006)).z,c2=texture(uRip,vec2(wp.y,-wp.x)/2.3-t*vec2(.009,.012)).z,c=c1+c2;alb*=mix(1.,.80+1.05*pow(clamp(.5+c*.055,0.,1.),4.),uWa.z*smoothstep(.02,.18,dep)*(1.-smoothstep(.9,2.4,dep))*(1.-smoothstep(.05,.12,fp)));}
   /* what comes through it, and what it gives back itself: white sand, then turquoise, then blue */
   float road=dep*(1.+1./max(V.y,.33));vec3 thru=exp(-vec3(3.3,.40,.12)*2.1*pow(dep,.62)*(1.06+.093/max(V.y,.33))),scat=mix(vec3(.022,.27,.32),vec3(.008,.085,.20),smoothstep(.55,1.7,dep));float mk=(mud*.55+(.25*churn*n1.y+min(ch,1.)*.45)*(1.-.6*sand))*(1.-exp(-road*4.));
+  /* the holes up on the land hold still water that has stood on its mud: as brown, red or black as that is */
+  float hole=smoothstep(.08,.30,lev);mk=mix(mk,1.-exp(-road*7.),hole);thru=mix(thru,vec3(exp(-dep*6.)),hole);scat=mix(scat,cm*.36,hole);
   vec3 body=alb*thru+scat*(1.-thru.r)*uWa.y;body=mix(body,cm*.42*(1.-.5*(1.-thru.g)),clamp(mk,0.,1.)*(1.-cover));
   body=mix(dot(body,vec3(.33))*vec3(.27,.24,.36),body,smoothstep(0.,.6,uWa.y));   /* (as the sun goes the bed goes dark and violet under the mirror) */
   float foam=clamp(ch*1.1-.25,0.,1.)*smoothstep(.35,.75,n1.x*.35+gr.g*.65)*(1.-cover*.7);{float ln=(1.-smoothstep(0.,.010+.010*n1.w,dep))*(1.-cover)*sand*smoothstep(.35,.65,n1.y+.25*sin(t*.7+n0.x*40.));foam=max(foam,ln*.55*(1.-smoothstep(12.,40.,dist)));}
@@ -155,7 +157,8 @@ void main(){
   float occ=carOcc(vP);s.ao*=mix(1.,occ,.75);
   /* (lamps light the bed under the water, not the water itself, and only a little of either: or they lie as pale puddles on a black mirror) */
   vec3 col=vec3(0.);if(dot(uSunCol,uSunCol)>1e-6){float sh=sunShadow(s.P,s.N,dist,gl_FragCoord.xy);gSunSh=sh;if(sh>0.)col+=brdfL(s,uSunDir,uSunCol*sh,uSunSoft);}
-  {Surf l=s;l.diff=mix(alb*vec3(.62,.60,.56)*mix(vec3(1.),thru,.3),alb,cover);col+=clusterLights(l)*.3+dynLights(l)*mix(.10,.16,cover)+headlights(l)*mix(.22,.42,cover);}
+  {Surf l=s;l.diff=mix(alb*vec3(.62,.60,.56)*mix(vec3(1.),thru,.3),alb,cover);vec3 dl=dynLights(l);dl*=mix(1.,.30,smoothstep(.6,.9,(dl.r-max(dl.g,dl.b))/max(dl.r,1e-5)));   /* (the tail lamps' red: a breath of it) */
+   col+=clusterLights(l)*.3+dl*mix(.10,.16,cover)+headlights(l)*mix(.22,.42,cover);}
   col=col*mix(1.,occ,.5)+skyFill(.5+.5*Nc.y)*s.diff*s.ao*(1.-F*(1.-cover));
   /* ---- the mirror: what stands on the water, and behind it the sky itself, stars and all */
   float wm=F*(1.-cover);vec3 R=reflect(-V,N);R.y=max(abs(R.y),.0008);float D=4000.;
