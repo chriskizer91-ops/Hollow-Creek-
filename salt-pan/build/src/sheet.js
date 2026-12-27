@@ -81,23 +81,24 @@ let L=new Float32Array(4*1024),NQ=0;const CH=[0,0,0,0];
 /* a place's distance as the vertex shader counts it: to the lens, or to the truck and a bit */
 function near(x,z,s,e,t,o){const dx=e[0]<x?x-e[0]:e[0]>x+s?e[0]-x-s:0,dz=e[2]<z?z-e[2]:e[2]>z+s?e[2]-z-s:0,tx=t[0]<x?x-t[0]:t[0]>x+s?t[0]-x-s:0,tz=t[1]<z?z-t[1]:t[1]>z+s?t[1]-z-s:0;return Math.min(Math.hypot(dx,e[1],dz),Math.hypot(tx,tz)+o);}
 const mn=[0,0,0],mx=[0,0,0];
-function pick(F,e,t,o,K,fin,reach,ho){NQ=0;const A=WG.mlA||{x:0,z:0,cu:0,cv:0},ax=A.x+(A.cu||0),az=A.z+(A.cv||0);
+function pick(F,e,t,o,K,fin,reach,ho){NQ=0;const A=WG.mlA||{x:0,z:0},ax=A.x,az=A.z;
   const go=(x,z,s,d)=>{const m=near(x,z,s,e,t,o);if(m>reach)return;
-    const isl=Math.abs(x+s/2-ax)<s/2+840&&Math.abs(z+s/2-az)<s/2+840;mn[0]=x;mn[2]=z;mx[0]=x+s;mx[2]=z+s;mn[1]=ho-1.5;mx[1]=ho+(isl?16:1.2);if(F&&!boxVisible(F,mn,mx))return;
+    const isl=Math.abs(x+s/2-ax)<s/2+900&&Math.abs(z+s/2-az)<s/2+900;mn[0]=x;mn[2]=z;mx[0]=x+s;mx[2]=z+s;mn[1]=ho-1.5;mx[1]=ho+(isl?16:1.2);if(F&&!boxVisible(F,mn,mx))return;
     const c=s/CELLS;if(d<fin&&m<c*.5*K){const h=s/2,l=e[0]<x+h?0:1,r=e[2]<z+h?0:1;go(x+l*h,z+r*h,h,d+1);go(x+(1-l)*h,z+r*h,h,d+1);go(x+l*h,z+(1-r)*h,h,d+1);go(x+(1-l)*h,z+(1-r)*h,h,d+1);return;}
     if(NQ*4+4>L.length){const B=new Float32Array(L.length*2);B.set(L);L=B;}
     const q=NQ++*4;L[q]=x-RO[0];L[q+1]=z-RO[2];L[q+2]=s;L[q+3]=d;};
   const bx=Math.floor(e[0]/ROOT-.5),bz=Math.floor(e[2]/ROOT-.5);for(let j=0;j<2;j++)for(let i=0;i<2;i++)go((bx+i)*ROOT,(bz+j)*ROOT,ROOT,0);return NQ;}
 /* ---------- the numbers every pass needs ---------- */
-const V4=()=>new Float32Array(4),uPl=V4(),uPw=V4(),uPq=V4(),uPi=V4(),uPt=V4(),uWa=V4(),uMi=V4(),uGw=V4(),uPc=new Float32Array(2),uPo=new Float32Array(2);
+const V4=()=>new Float32Array(4),uPl=V4(),uPw=V4(),uPq=V4(),uPi=V4(),uPt=V4(),uWa=V4(),uMi=V4(),uGw=V4(),uPf=V4(),uPc=new Float32Array(2),uPo=new Float32Array(2);
 function numbers(){const on=MLS.ready?1:0,cs=MLS.T*MLS.C,wx=MLS.x0+(MLS.wc[0]+.5)*cs,wz=MLS.z0+(MLS.wc[1]+.5)*cs,half=(MLS.NW/MLS.T/2-1)*cs,c=GAME.car,q=CLOCK.now||{e:-20};
   uPl.set([MLS.x0-RO[0],MLS.z0-RO[2],1/MLS.WS,on]);const ok=on&&Number.isFinite(wx);uPw.set([ok?wx-RO[0]:0,ok?wz-RO[2]:0,1/(MLS.NW*MLS.C),ok?Math.min(half,hcValid):-1]);uPq.set([1/MLS.NW,MLS.C,(on?MLS.h0:WG.mlA?WG.mlLevel():0)-RO[1],on?mlNow():0]);
+  uPf[0]=FLATS.off[0];uPf[1]=FLATS.off[1];{const I=FLATS.islAt;if(I)uPi.set([I[0]-RO[0],I[1]-RO[2],I[2],1]);}
   uPo[0]=RO[0];uPo[1]=RO[2];uPt[0]=c.p[0]-RO[0];uPt[1]=c.p[2]-RO[2];
   /* the water by the hour: how much of a mirror (less at noon, or the turquoise is gone; far more from above at night, so that you drive among the stars) */
   const day=sst(-3,14,q.e),night=1-sst(-12,-3,q.e),env=R.U.uRain||0;uWa.set([.8+1.6*env,.25+.75*day,sst(6,24,q.e),1-.45*sst(18,60,q.e)]);uMi[2]=(1-.45*sst(18,60,q.e))*(1+7*night);
   uGw.set([.05,.55,1,S.glow]);}
-function uniforms(P,U,texs,K){G.use(P);G.set(P,U);G.tex(P,texs);uPc[0]=K;for(const [k,v] of [['uPl',uPl],['uPw',uPw],['uPq',uPq],['uPi',uPi],['uPt',uPt],['uWa',uWa],['uMi',uMi],['uGw',uGw],['uPc',uPc],['uPo',uPo]])G.uni(P,k,v);
-  G.tex(P,{uNoi:noise,uRip:ripT,uWake:wkT||blank,uMir:mT||blank,uMat:mat,uIsl:blank});}
+function uniforms(P,U,texs,K){G.use(P);G.set(P,U);G.tex(P,texs);uPc[0]=K;for(const [k,v] of [['uPl',uPl],['uPw',uPw],['uPq',uPq],['uPi',uPi],['uPf',uPf],['uPt',uPt],['uWa',uWa],['uMi',uMi],['uGw',uGw],['uPc',uPc],['uPo',uPo]])G.uni(P,k,v);
+  G.tex(P,{uNoi:noise,uRip:ripT,uWake:wkT||blank,uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});}
 function draw(){gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbI);gl.bufferData(gl.ARRAY_BUFFER,L.subarray(0,NQ*4),gl.STREAM_DRAW);gl.drawElementsInstanced(gl.TRIANGLES,S.n,gl.UNSIGNED_SHORT,0,NQ);gl.bindVertexArray(null);GLC.n++;}
 /* ---------- the mirror picture ----------
    The camera's own matrix times "flip about the water", so a thing's reflection falls on the very dot where flat water would show it. The near plane is

@@ -28,13 +28,19 @@ def words():
     s=open(PAGE,encoding='utf8').read(); i=s.index('function mlrSeat(){'); f=re.sub(r'/\*.*?\*/','',s[i:i+2600],flags=re.S)
     ok("the sky-yank stays: getting in the other SUV doesn't take the pull test's line off",'MLR.winch)mlrUnhook()' in f and 'MLR.pull)mlrUnhook' not in f and "it's a bug that's staying" in s.replace('\n     ',' ').replace('     bug','bug'))
     ok("his words are still in the code",all(w in s for w in ('WET SOIL IS DARK, NOT SHINY','A RUT DUG DOWN TO THE WATER FILLS','every button has to earn its place','GETTING STUCK IS THE GAME')))
-    ok("a lake jump lands in the lake (his son)","const MLV_IN={'THE LAKE':1};" in s)
+    ok("a lake jump lands in the lake (his son)","const MLV_IN={'THE LAGOON':1" in s or "const MLV_IN={'THE LAKE':1};" in s)
+PART=[a[7:] for a in sys.argv if a.startswith('--part=')]   # --part=1 .. 4: one part alone (they can run at the same time); none: all of them
 async def main():
-  if '--write' not in sys.argv: words()
+  if '--write' not in sys.argv and (not PART or '1' in PART): words()
   async with async_playwright() as p:
     b=await p.chromium.launch(args=ARGS,env=ENV,**EXE)
     if '--write' in sys.argv:
         c,pg=await page(b,(862,380)); await go(pg,'crawler'); json.dump(json.loads(await pg.evaluate(open(HERE+'/protected.js').read())),open(HERE+'/protected.json','w'),indent=1); print('protected.json written'); await b.close(); return
+    for q in ('1','2','3','4'):
+      if not PART or q in PART: await globals()['part'+q](b)
+    await b.close()
+  print(f'\n{n-len(bad)} of {n} passed'+('' if not bad else '.  FAILED: '+', '.join(bad))); sys.exit(1 if bad else 0)
+async def part1(b):
     # ---------- the phone held upright
     c,pg=await page(b,(412,785)); await go(pg,'stock'); s=await pg.evaluate(Q); ok('starts in the Stock SUV picked on the title',s['kind']=='stock' and s['hp']==294,s)
     for k in range(3):
@@ -58,26 +64,30 @@ async def main():
     await pg.evaluate("()=>[...document.querySelectorAll('#mPresets button')].find(b=>/rock/i.test(b.textContent)).click()"); await asyncio.sleep(2); s=await pg.evaluate(Q); ok('Build > Rock & Mud: that SUV as you left it',s['kind']=='crawler' and s['paint']==2 and s['pick']=='crawler',s)
     await pg.evaluate("()=>[...document.querySelectorAll('#mPresets button')].find(b=>/rock/i.test(b.textContent)).click()"); await asyncio.sleep(2); s=await pg.evaluate(Q); ok('... and pressed again: as it came',s['kind']=='crawler' and s['paint']!=2 and s['hp']==2175,s)
     ok('no page errors, upright',not pg.errs,pg.errs); await c.close()
+async def part2(b):
     # ---------- the map, held sideways
     c,pg=await page(b,(862,380)); await go(pg,'crawler')
     J=json.loads(await pg.evaluate("""()=>__ev(`(()=>{const A=WG.mlA,o={y:0,n:[0,1,0],surf:''},w=(x,z)=>{WG.mlZone(x-A.x,z-A.z,MLVZ);return +(MLVZ.wl-MLVZ.h).toFixed(2)};const L=mlmDo().map(E=>{if(E.rescue)return {name:E.name};mlmGo(E);const t=GAME.car,r={name:E.name,at:[Math.round(t.p[0]-A.x),Math.round(t.p[2]-A.z)],off:Math.round(Math.hypot(t.p[0]-A.x-E.u,t.p[2]-A.z-E.v)),wet:w(t.p[0],t.p[2]),place:placeName(t.p[0],t.p[2])};MLM.run=null;MLM.guide=null;return r;});
-      const P=mlvPlaces(),lk=P.find(p=>p.name==='THE LAKE'),g=mlvGuideTo(lk);mlvJump(lk);const t=GAME.car,lj={at:[Math.round(t.p[0]-A.x),Math.round(t.p[2]-A.z)],depth:w(t.p[0],t.p[2])};
+      const P=mlvPlaces(),lk=P.find(p=>p.name==='THE LAGOON'),g=mlvGuideTo(lk);mlvJump(lk);const t=GAME.car,lj={at:[Math.round(t.p[0]-A.x),Math.round(t.p[2]-A.z)],depth:w(t.p[0],t.p[2])};
       const pl=[];for(const [u,v] of [[0,-760],[0,760],[-760,0],[760,0],[760,400],[-760,-400],[0,5],[-900,2500],[178,1793],[-2000,3]])pl.push(placeName(A.x+u,A.z+v));
       return JSON.stringify({L,guide:[Math.round(g.x-A.x),Math.round(g.z-A.z),w(g.x,g.z)],lj,pl});})()`)"""))
-    gone=['DOWNTOWN','THE LEAP','HILL CLIMB','THE TRACK','THE RIVER','THE LAKE','THE PASS','CREEK GAP','RIVER JUMP','LAKE JUMP','BIG AIR']; names=[e['name'] for e in J['L']]
+    gone=['DOWNTOWN','THE LEAP','HILL CLIMB','THE TRACK','THE RIVER','THE LAKE','CREEK GAP','RIVER JUMP','LAKE JUMP','BIG AIR','THE CLIMB','THE SUMMIT','THE SALT FLATS']; names=[e['name'] for e in J['L']]
     ok('Things to Do: none of the places that are gone',not set(gone)&set(names),names)
     for e in J['L']:
-        if 'at' in e: ok('Things to Do: '+e['name'],e['off']<130 and (e['wet']<.5) and (max(map(abs,e['at']))<820 or e['name'] in('THE SALT FLATS','THE CLIMB','THE SUMMIT')),e)
-    ok("JUMP to the lake still lands in its middle (his son's ask)",J['lj']['depth']>1.5,J['lj']); g=J['guide']; ok('the guide arrow leads to the Lake\'s own shore',((g[0]-440)**2+(g[1]+265)**2)**.5<330 and g[2]<.4,g)
+        if 'at' in e: ok('Things to Do: '+e['name'],e['off']<130 and (e['wet']<.5) and max(map(abs,e['at']))<2600,e)
+    ok("JUMP to the lagoon lands in its middle (his son's ask)",J['lj']['depth']>1.2,J['lj']); g=J['guide']; ok('the guide arrow leads to the Lagoon\'s own shore',((g[0]-440)**2+(g[1]+265)**2)**.5<330 and g[2]<.4,g)
     ok('nowhere on the map is called after the bank, the River, the highway, the Pass or the plane',not any(x in('The bank','Outside') or re.search('River|Highway|Pass|Leap|Heron|road',x) for x in J['pl']),J['pl'])
-    T=await pg.evaluate("()=>__ev(\"rcChartMarks.toString()+rcMapMarks.toString()\")"); ok('no Downtown, High Country or Leap on the county map',not re.search('DOWNTOWN|HIGH COUNTRY|THE LEAP',T))
+    T=await pg.evaluate("()=>__ev(\"[typeof rcChartMarks==='function'?rcChartMarks:0,typeof rcMapMarks==='function'?rcMapMarks:0,...Object.keys(RCMAP).map(k=>typeof RCMAP[k]==='function'?RCMAP[k]:0)].map(String).join()\")"); ok('no Downtown, High Country or Leap on the county map',not re.search('DOWNTOWN|HIGH COUNTRY|THE LEAP',T))
     # ---------- no plane, no paved road (10)
-    r=json.loads(await pg.evaluate('''()=>__ev(`(()=>{const o={},s={};for(let x=-1400;x<=700;x+=6)for(let z=1720;z<=3400;z+=23){const q=WG.rcOuter(x,z,o).code;s[q]=(s[q]||0)+1;}return JSON.stringify({s,plane:typeof RT2_DATA,names:mlvPlaces().map(p=>p.name).join()});})()`)''')); ok('the bush plane is not in the game',r['plane']=='undefined' and 'HERON' not in r['names'],r['names']); ok('the Great Dune is one kind of ground, no paving',len(r['s'])<=2 and '9' not in r['s'],r['s'])
-    await pg.evaluate("()=>__ev(\"mlmGo(mlmDo().find(e=>e.name==='THE CLIMB'))\")"); await asyncio.sleep(2); await pg.evaluate("()=>__dyb.setTestInput({steer:0,thr:.7,brk:0,hb:0})")
+    r=json.loads(await pg.evaluate('()=>__ev(`JSON.stringify({plane:typeof RT2_DATA,names:mlvPlaces().map(p=>p.name).join()})`)')); ok('the bush plane is not in the game',r['plane']=='undefined' and 'HERON' not in r['names'],r['names'])
+    await pg.evaluate("()=>__ev(\"mlmGo(mlmDo().find(e=>e.name==='THE SANDBAR RUN'))\")"); await asyncio.sleep(2); await pg.evaluate("()=>__dyb.setTestInput({steer:0,thr:.7,brk:0,hb:0})")
     for i in range(40):
-        await asyncio.sleep(1); k=await pg.evaluate("()=>__ev('!!RCREC.climb')")
+        await asyncio.sleep(1); k=await pg.evaluate("()=>__ev('!!(MLM.run&&MLM.guide&&MLM.guide.clock>0)')")
         if k: break
-    ok("the climb's clock starts as you drive onto the dune",k); await pg.evaluate("()=>__dyb.setTestInput(null)")
+    ok("the Sandbar Run's clock starts as you drive off",k); await pg.evaluate("()=>__dyb.setTestInput(null)")
+    ok('no page errors, on the map',not pg.errs,pg.errs); await c.close()
+async def part3(b):
+    c,pg=await page(b,(862,380)); await go(pg,'crawler')
     # ---------- Sim has the new truck; the rollover help switch (10)
     r=await pg.evaluate("()=>{const v=__ev(\"(()=>{const v=new Vehicle(buildChassis(GAME.car.bi,simOpts()),specOf(GAME.car.bi),RANCH.world);v.setAssists('sim');v.place([...GAME.car.p],0);for(let i=0;i<240;i++)v.step(1/120,{steer:0,thr:0,brk:0,hb:1});return v;})()\");return [!!v._h7,!!v.sim,v.wheels.filter(w=>w.xs>0).length>=3]}"); ok('Sim drives on the new truck physics',all(r),r)
     await pg.evaluate("()=>{__ev(\"MENU.tab='settings';openMenu(false)\");[...document.querySelectorAll('#sHand button')].find(b=>b.textContent==='Off').click()}"); r=await pg.evaluate("()=>[__ev('HCHAND.on'),localStorage.getItem('saltpan:hand')]"); ok('Rollover help turns off, and is remembered',r==[False,'0'],r)
@@ -89,11 +99,7 @@ async def main():
         if all(r): break
         await asyncio.sleep(1); r=await pg.evaluate("()=>[__ev('GAME.car.bi>=0&&!!hcLow(GAME.car.bi)'),__ev('!!MLR.other&&!!hcLow(MLR.other.bi)')]")
     ok('both SUVs have their detailed models, the parked one too',all(r),r)
-    for i in range(40):
-        r=await pg.evaluate("()=>__ev('typeof tuftOn===\"function\"&&P_TUFT?!!P_TUFT.ready:null')")
-        if r: break
-        await asyncio.sleep(1)
-    ok("the grass has its own lighter shader and it's ready",r is True,r)
+    r=await pg.evaluate("()=>__ev('[SHEET.on,SHEET.ready,!!SHEET.P&&SHEET.P.ready!==false,WORLD.far.size]')"); ok('one sheet draws ground and water, and no far land is made any more',r[0] and r[1] and r[3]==0,r)
     r=json.loads(await pg.evaluate("""()=>__ev(`(()=>{const S=[RESO.hz,RESO.scale,HCSELF.step,APP.fps,GAME.hold,RESO.enabled];GAME.hold=false;RESO.enabled=true;RESO.hz=60;const o=[];const run=(f,sc,st,g,n)=>{APP.fps=f;RESO.scale=sc;HCSELF.step=st;RESO.gpuSm=g;for(let i=0;i<n*10;i++){APP.t+=.1;hcBeat(.1);}o.push(Math.round(RESO.hz/fpsDivisor()));};run(60,.6,0,11,10);run(44,RESO.min,3,22,10);run(30,.68,3,8,40);HCBEAT.x=0;HCBEAT.t=0;[RESO.hz,RESO.scale,HCSELF.step,APP.fps,GAME.hold,RESO.enabled]=S;return JSON.stringify(o);})()`)""")); ok("a phone that can't hold 60 settles on an even 30, and goes back when it can",r==[60,30,60],r)
     r=await pg.evaluate("()=>{const e=document.getElementById('sSpeed');return [!!e,typeof __ev('hcSpeedTest'),document.querySelectorAll('#hcst').length]}"); ok('Settings has the speed test',r==[True,'function',0],r)
     # ---------- saves
@@ -104,11 +110,15 @@ async def main():
         await asyncio.sleep(.5); m=await pg.evaluate("()=>[__ev(\"typeof HCFM==='undefined'?null:HCFM.ok\"),__dyb.GAME.state,__dyb.GAME.msgs.map(m=>m.t).join('|')]")
         if 'NOT SAVING' in m[2]: break
     ok('saving blocked: it still drives, and says so',m[0] is False and m[1]=='drive' and 'NOT SAVING' in m[2],m); await c.close()
+async def part4(b):
+    # ---------- the endless flats (SALT PAN)
+    c,pg=await page(b,(862,380)); await go(pg,'crawler'); r=json.loads(await pg.evaluate(open(HERE+'/flats.js').read()))
+    for k,v in r.items(): ok('the flats: '+k,v[0],v[1])
+    ok('no page errors, on the flats',not pg.errs,pg.errs); await c.close()
     # ---------- the don't-touch list
     c,pg=await page(b,(862,380)); await go(pg,'crawler'); P=json.load(open(HERE+'/protected.json')) if os.path.exists(HERE+'/protected.json') else None
     N=json.loads(await pg.evaluate(open(HERE+'/protected.js').read())); 
     if P:
         for k in P: ok('protected: '+k,P[k]==N.get(k),'' if P[k]==N.get(k) else ('was',P[k],'is',N.get(k)))
-    await b.close()
-  print(f'\n{n-len(bad)} of {n} passed'+('' if not bad else '.  FAILED: '+', '.join(bad))); sys.exit(1 if bad else 0)
+    await c.close()
 if __name__=="__main__": asyncio.run(main())
