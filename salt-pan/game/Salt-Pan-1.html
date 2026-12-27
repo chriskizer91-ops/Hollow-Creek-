@@ -3404,7 +3404,7 @@ void main(){vec4 c=texture(uSrc,vT);vec3 r=c.rgb;
   var JIT = Array.from({ length: 32 }, (_, i) => [HALTON(i + 1, 2) - 0.5, HALTON(i + 1, 3) - 0.5]);
   var CUBE = [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]];
   var QUALITY = {
-    mobile: { csm: 1024, hl: 512, probe: 64, fogSteps: 6, fogLights: 3, fogDiv: 4, ssr: 26, mb: 0, maxScale: 0.68, dpr: 1.75, probeEvery: 3, farCSM: 4 },
+    mobile: { csm: 1024, hl: 512, probe: 64, fogSteps: 6, fogLights: 3, fogDiv: 4, ssr: 26, mb: 0, maxScale: 0.85, dpr: 1.75, probeEvery: 3, farCSM: 4 },
     low: { csm: 1024, hl: 512, probe: 128, fogSteps: 10, fogLights: 6, fogDiv: 4, ssr: 30, mb: 1, maxScale: 0.75, dpr: 1.5, probeEvery: 1, farCSM: 2 },
     medium: { csm: 1536, hl: 768, probe: 192, fogSteps: 14, fogLights: 10, fogDiv: 2, ssr: 30, mb: 1, maxScale: 1, dpr: 2, probeEvery: 1, farCSM: 2 },
     high: { csm: 2048, hl: 1024, probe: 256, fogSteps: 20, fogLights: 14, fogDiv: 2, ssr: 52, mb: 1, maxScale: 1, dpr: 2, probeEvery: 1, farCSM: 2 },
@@ -14646,7 +14646,7 @@ function landUniforms(P){texUniforms(P);R.G.uni(P,'uGlowK',LOOK.glow);const G=R.
    farCSM: the far cascade drawn every this many frames
    fx: dust, clods and spray alive at once
    carLod: your car into the middle and far cascades as its coarse copy (its shadow there is a few texels across) ---------- */
-const BUDGET_DEF={scale:.68,shadowD:190,probeEvery:3,farCSM:4,fx:500,carLod:1},BUDGET=Object.assign({},BUDGET_DEF);
+const BUDGET_DEF={scale:.85,shadowD:190,probeEvery:3,farCSM:4,fx:500,carLod:1},BUDGET=Object.assign({},BUDGET_DEF);
 const budgetOn=()=>GFX.level==='mobile';
 try{const d=JSON.parse(store.get('rt-budget','{}'))||{};for(const k in BUDGET_DEF)if(typeof d[k]==='number')BUDGET[k]=d[k];}catch(e){}
 const budgetSave=()=>store.set('rt-budget',JSON.stringify(BUDGET));
@@ -16832,8 +16832,8 @@ function hcTuneSet(n){const q=GFX.q,H=HCSELF;if(H.q!==q||!H.b){H.q=q;H.b=[q.prop
   q.propD=b[0]*Math.pow(.82,Math.max(0,n-1));BUDGET.shadowD=b[1]*Math.pow(.72,n);H.k=Math.pow(.82,n);H.step=n;}
 function hcTune(dt){if(GAME.state!=='drive'||!RESO||!RESO.enabled||HCphoto.open||GAME.hold||dt>.5)return;const f=APP.fps||0;if(f>3){HCSELF.fps=HCSELF.fps?HCSELF.fps+(f-HCSELF.fps)*Math.min(1,dt*.4):f;HCSELF.sc=RESO.scale/RESO.max;}
   if(HCSELF.q&&HCSELF.q!==GFX.q){HCSELF.q=HCSELF.b=null;HCSELF.step=0;HCSELF.k=1;}HCSELF.lock-=dt;if(HCSELF.wait>0){HCSELF.wait-=dt;return;}if(HCS.area>2)return;
-  if(HCSELF.step>0){HCSELF.up=RESO.scale>=RESO.max-.001&&f>=RESO.target*.93?HCSELF.up+dt:0;if(HCSELF.up>30&&HCSELF.lock<=0){HCSELF.up=0;HCSELF.wait=5;HCSELF.upAt=APP.t;hcTuneSet(HCSELF.step-1);return;}}
-  if(HCSELF.step>=3)return;const low=RESO.scale<RESO.max*.80,bad=low||RESO.scale<=RESO.min+.001&&f<RESO.target*.85;
+  if(HCSELF.step>0){HCSELF.up=RESO.scale>=(budgetOn()?Math.min(RESO.max,.68):RESO.max)-.001&&f>=RESO.target*.93?HCSELF.up+dt:0;if(HCSELF.up>30&&HCSELF.lock<=0){HCSELF.up=0;HCSELF.wait=5;HCSELF.upAt=APP.t;hcTuneSet(HCSELF.step-1);return;}}
+  if(HCSELF.step>=3)return;const low=RESO.scale<(budgetOn()?Math.min(RESO.max,.68):RESO.max)*.80,bad=low||RESO.scale<=RESO.min+.001&&f<RESO.target*.85;
   HCSELF.t=bad?HCSELF.t+dt:Math.max(0,HCSELF.t-dt*1.5);if(HCSELF.t<4)return;HCSELF.t=0;HCSELF.wait=5;if(APP.t-HCSELF.upAt<90)HCSELF.lock=240;hcTuneSet(HCSELF.step+1);}
 function gfxWatch(dt){hcTune(dt);hcBeat(dt);
   if(GAME.state!=='drive'||GFXW.said||!RESO)return;
@@ -24273,7 +24273,7 @@ window.__mlt={ML_PLAY};
    driving screen: no O/D OFF, REAR or HORN buttons (his rule: every button has to earn its place). (N2O was off it too; it is there
    now, on the SUV that has it.)
    ===================================================================================== */
-const ML_BUILD='Salt Pan · step 9.1';
+const ML_BUILD='Salt Pan · step 9.2';
 /* (Redline County) the places a drive starts: [x, z, heading] (heading 0 east, a quarter turn north) */
 const hcAt=(u,v,yaw)=>()=>[WG.mlA.x+u,WG.mlA.z+v,yaw];
 const RC_STARTS=[{id:'trail',name:'Beach Camp',at:()=>[HOME[0],HOME[1],HOME[2]]},{id:'jumps',name:'Palm Road',at:hcAt(640,-90,1.15)},{id:'mirror',name:'The Lagoon',at:hcAt(250,-150,.42)},{id:'dunes',name:'Jump Dunes',at:hcAt(372,440,0)},{id:'grass',name:'Open Flats',at:hcAt(0,900,-.98)},{id:'mud',name:'Mud Country',at:hcAt(-228,598,-2.78)}];
