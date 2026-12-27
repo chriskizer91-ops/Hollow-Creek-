@@ -2,20 +2,26 @@
 
 One frame at full sharpness, in ms, from the speed test card in the game. 30 pictures a second leave 33 ms for everything, about 26 ms for the chip.
 
-| | Version 11 | Salt Pan, step 2 | step 5 |
-|---|---|---|---|
-| Dots of the 3D picture | 489 x 1034 (held upright) | the same | | the same |
-| Driving, pictures a second | 33 of 60 | 30 of 30 | 44 of 60 |
-| Slowest frames | 100 | 33.5 | 66.7 |
-| Sharpness while driving | 59% | 59% | 59% |
-| Rolling Grass | 48.6 | 43.1 | 30.2 (Open Flats) |
-| The Mirror | 51.0 | 47.1 | 25.5 (The Lagoon) |
-| Jump Dunes | 66.2 | 60.3 | 25.0 (Palm Road) |
-| without grass and trees | -4.8 | -4.8 | -0.4 (palms) |
-| without shadows | -0.5 | -0.0 | -0.7 |
-| without reflections | -0.2 | -0.3 | 0.0 |
-| with 30% less sharpness | -15.9 | -14.6 | -7.9 |
-| processor | 6.8 | 2.7 | 2.3 |
+| | Version 11 | Salt Pan, step 2 | step 5 | step 8 |
+|---|---|---|---|---|
+| Dots of the 3D picture | 489 x 1034 (held upright) | the same | the same | the same |
+| Driving, pictures a second | 33 of 60 | 30 of 30 | 44 of 60 | 30 of 30 |
+| Slowest frames | 100 | 33.5 | 66.7 | 33.4 |
+| Of that the processor, at most | | | | 13.2 |
+| Sharpness while driving | 59% | 59% | 59% | 59% |
+| Rolling Grass | 48.6 | 43.1 | 30.2 (Open Flats) | 20.2 |
+| The Mirror | 51.0 | 47.1 | 25.5 (The Lagoon) | 19.2 |
+| Jump Dunes | 66.2 | 60.3 | 25.0 (Palm Road) | 19.3 |
+| The Blue Mud | | | | 22.1 |
+| without grass and trees | -4.8 | -4.8 | -0.4 (palms) | -0.7 |
+| without shadows | -0.5 | -0.0 | -0.7 | -0.9 |
+| without reflections | -0.2 | -0.3 | 0.0 | -1.2 |
+| without the mirror | | | | -2.5 |
+| without the blue, in its mud | | | | -1.6 |
+| without the spray, at speed | | | | -1.8 |
+| with 30% less sharpness | -15.9 | -14.6 | -7.9 | -3.9 |
+| processor | 6.8 | 2.7 | 2.3 | 2.9 |
+| chip, by the browser's flag (fence) | | | | 35.9 |
 
 What follows from it: 30% less sharpness is 51% fewer dots, so about 31 ms hang on the dots of the 3D picture (the ground's material above all) and about 17 ms do not (the passes at screen size,
 the triangles, the processor). The estimates of the brief (21 ms at 30 a second) were too hopeful by about two.
@@ -24,6 +30,10 @@ Step 5: about 15 ms hang on the dots, about 15 ms do not. At the lowest sharpnes
 In between it wobbles, one picture late, the next in time: 44 a second, the slowest 66.7 ms. The game does fall back to an even 30 by itself, but only after half a minute, and the test is over sooner.
 So from step 6 on a 60 Hz phone starts at 30 and goes up only if the chip has room (s6_2_beat.py); "Frame rate" in the settings still forces 60. Not known yet: whether the 66.7 ms are the chip's
 queue or the processor's; from step 6 the card says so.
+
+Step 8: a picture at full sharpness takes 20 to 22 ms of the 33 there are, and not one came late, yet the sharpness sat at its lowest (59%). The flag the browser gives at the end of a picture
+says 36 ms: it counts the wait in the queue too, and the automatic sharpness took it for the chip's time. The self-tuning went by the sharpness, so it had also shortened the shadows, simplified the
+palms and taken a third of the drops. From step 9 (s9_1_sharp.py) only pictures that really come late bring the sharpness down.
 
 # Speed on the owner's laptop (NVIDIA GeForce RTX 5060 Laptop, tier "high", 1910 x 873)
 
