@@ -1,0 +1,37 @@
+# SALT PAN, Ultra: the film set
+
+The owner (artist name noiz; films are signed NOIZY STUDIO PRODUCTIONS) wrote on 27 December 2026:
+
+> "Knowing that as it currently stands, the ultra setting will be for Claude sessions to use So it doesn't need to fit within the parameters of my laptop. It just needs to exist so that when rendered slowly to make a film, it's as high of quality as possible that requires making new 3D models of things. That's what I'm asking for"
+
+So Ultra is not a graphics level a player picks. It is a film set that a Claude session opens on a computer without a graphics card, drives, and films slowly: minutes for one picture are fine. It lives in `salt-pan/studio/` and loads its own models over the same world and the same driving. The playable file stays as light as it is.
+
+How a picture is made: the game's own world and light, drawn many times (32 to 256) with the sun moved inside its disc, the sky's light coming from another direction each time, the lens and the moment moved a little, and all of it added up as light. That gives true soft shadows, sky light, depth of field and motion blur. So the models must hold up to that: a true shape, true edges, true thickness. Nothing may be painted on that would be a thing in reality.
+
+## The bar
+
+A close-up at 4K, half a metre away, low sun raking over it, must look like a photograph of the real thing. Test every part like that. What gives models away, and must not be found here:
+- edges without a radius (every real edge has one: sheet metal 1 to 3 mm, castings 2 to 6, rubber 1 to 2); shading that kinks or ripples; visible corners on round things (a circle that can fill the picture needs 128 sides or a curve finer than .2 mm)
+- things that touch without a joint: no gap, seal, weld, bolt, bracket. Things that float or pass through each other
+- everything equally clean, equally spaced, equally straight. Real things repeat with small differences
+- big smooth surfaces without a reason, and detail strewn about without a reason. Every bolt holds something
+- glass without thickness, lamps without a reflector, a bulb and a lens with a pattern; a cabin that is empty
+
+Triangles are cheap here: 1 to 4 million for a whole truck body, .5 to 1.5 million for a wheel, 1 to 2 million for a palm are fine. Do not waste them on flat faces. File size: at most 45 MB for each .spm.gz.
+
+## The truck
+
+"Rock & Mud", a lifted off-road wagon of the nineties, cream paint, black lower body, roof rack with cases, snorkel, steel bumpers, winch, sliders, 37 inch mud tyres on beadlock wheels. It is the hero of all the films, so it must stay the same truck: outline, proportions, lines, windows, lamps, place of every accessory as in the reference (`ref()` in shop.py), within a centimetre at the outline. Better means: how it is made, not what it is. No real maker's name, badge or grille mark: the badge is NOIZY's own (a plain small mountain mark as in the reference is fine); the number plate says NOIZY.
+
+Frames: body parts in the body frame (x forward, y up, z right, the ground the truck stands on at rest at y=0). Wheel centres at rest x 1.53 and -1.36, z ±.87, y about .457; radius .47, width .318 (rim 17 inch). Wheel parts about their own centre: the axle along z, the outside of the wheel at +z (the brake reaches from z -.09 to -.005); the set turns the same model round for the other side. Suspension travel: the wheel centre moves from .33 m below its highest place; look at spec in the reference's `info`.
+
+Division (one maker each):
+- **truck-body**: parts `body` (shell, doors with gaps and seals, sills, arches with lips and flares, bumpers, winch with rope and hook, grille, mirrors, wipers, handles, hinges, snorkel, roof rack with its load and straps, lamps with housings, reflectors, bulbs, aerial, mud flaps, sliders, badge, plates), `glass` (all panes, 4 mm thick, tinted at the back, with black edges and seals; lamp lenses are `lens` material in `body`), `hood`, `cabin` (floor, seats with seams and headrests, dash with instruments that light up, door cards, pillars, roof lining, belts, pedals, levers, cargo behind the seats), `steer` (the steering wheel about its own centre, axis +z of its own frame; info: centre and tilt), `driver` (a person, seated, hands where the wheel is held, calm, plain clothes, cap; no likeness of a real person), `ropes` or other loose things if they should swing (info: where they hang).
+- **truck-chassis**: parts `tyre`, `rim`, `disc` (turn with the wheel), `caliper` (steers, does not turn), `axleF`, `axleR` (solid axles with differential housing; frame: middle of the axle, z across), `frame` (ladder frame, cross members, tank, exhaust with silencer to the tip at -2.30,.662,.55, transfer case, skid plates, brake and fuel lines, body mounts, inner wheel arches, floor pan from below: all that is fixed to the body and lies under it), `springF`, `springR` (one coil, from y=0 at the top to y=-1 at the bottom of its own frame, drawn at any length), `shockUp`, `shockLow` (upper and lower half, each about its own eye), `link*` (control arms, track bars, steering rods, each from its first eye at the origin along +x to its second at x=1, thickness not scaled: give the true length in info and keep the ends apart from the middle if you want them unstretched), `shaftF`, `shaftR` (drive shafts with joints). info gives for every one of them where both ends sit, on the body and on the axle.
+- **plants**: see the job.
+
+## Handing over
+
+Each maker works only in its own folder `studio/<name>/`: the scripts that make the model (kept in the repository, so they must run from start to end by one command, `python3 make.py`, in under about 15 minutes and give the same result every time), `out/<name>.spm.gz` made by `pack()`, and pictures `out/*.jpg` made by `view()`. Seeds fixed, no downloads, nothing copied from anywhere: everything is made by us.
+
+The set's shader makes the finish (paint, glass, rubber, mud, salt, water, blue light): the model gives shape, materials by their film names, uv in metres where a direction matters (brushed metal, cloth, leaves, tyre walls), and `info`.
