@@ -13,8 +13,9 @@ def apply(r,S):
     r("function whole(s0,s1){const M=MLS.NM;","function whole(s0,s1){if(TAKES.on)TAKES.whole(s0,s1);const M=MLS.NM;")
     r("return Object.assign(F,{tick,go,keep,worker:()=>w});})();","return Object.assign(F,{tick,go,keep,worker:()=>w,slide,lay,whole,band});})();")
     # the numbers that the tracks and the spray keep to themselves
-    r("let vao,vb,pW,pG,tear,line,rox=0,roz=0,d0=1e9,d1=-1;","let vao,vb,pW,pG,tear,line,rox=0,roz=0,d0=1e9,d1=-1;S.keep=q=>{if(q){[rox,roz]=q;d0=0;d1=NN*NR-1;}return [rox,roz];};")
-    r("const wet=[0,0,0,0],spn=[0,0,0,0],glo=[0,0,0,0];","const wet=[0,0,0,0],spn=[0,0,0,0],glo=[0,0,0,0];\nS.keep=q=>{if(q)[head,valid,T,last,yaw,met,lev,px,pz,mud,mudC]=q;return {n:[head,valid,T,last,yaw,met,lev,px,pz,mud,mudC],a:[A,X,wh,air,vy,wet,spn,glo]};};")
+    r("let vao,vb,pW,pG,pT,tear,line,rox=0,roz=0,d0=1e9,d1=-1;","let vao,vb,pW,pG,pT,tear,line,rox=0,roz=0,d0=1e9,d1=-1;S.keep=q=>{if(q){[rox,roz]=q;d0=0;d1=NN*NR-1;}return [rox,roz];};")
+    DRY="const wet=[0,0,0,0],spn=[0,0,0,0],glo=[0,0,0,0],dry=[0,0,0,0],drop_=[0,0,0,0],gnd=[0,0,0,0],dcol=[.86,.77,.62];"
+    r(DRY,DRY+"\nS.keep=q=>{if(q)[head,valid,T,last,yaw,met,lev,px,pz,mud,mudC]=q;return {n:[head,valid,T,last,yaw,met,lev,px,pz,mud,mudC],a:[A,X,wh,air,vy,wet,spn,glo,dry,drop_,gnd,dcol]};};")
     # between two steps the spray flies on with the truck (left out if the line has changed: then it stands still while the shutter is open)
     if S().count("C=U.uCam;now=last;")==1: r("C=U.uCam;now=last;","C=U.uCam;now=last+TAKES.lag;")
     else: print("s9_6_takes: the spray's clock was not found; it will stand still between two steps")

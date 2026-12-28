@@ -24,7 +24,10 @@ def apply(r,S):
       const Pb = G.use(this.P.bdown);
 """)
     # (where the ruts glow one sees the glow and not the mirror: blue is how much of the light is theirs)
-    r("  if(uGw.w>0.){float J=wa.a","  float blue=0.;if(uGw.w>0.){float J=wa.a")
+    # (both painters of the ground have the first and the last of these lines: the phone's, src/sheet.glsl, and the laptop's and the set's, src/sheet_lap.glsl)
+    r("  if(uGw.w>0.){float J=wa.a","  float blue=0.;if(uGw.w>0.){float J=wa.a",2)
     r("    if(J+H>.002){vec3 g=mix(","    if(J+H>.002){vec3 was=col,g=mix(")
     r("vec3(.004,.085,.75)*H*(.55+.45*wm))*uGw.w;}}","vec3(.004,.085,.75)*H*(.55+.45*wm))*uGw.w;blue=1.-dot(was,vec3(1.))/max(dot(col,vec3(1.)),1e-5);}}")
-    r("clamp(vCur.w,0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),0.);","clamp(vCur.w+D*step(.003,wm),0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),-wm*(1.-blue));")
+    r("    if(J+H>.002){vec3 gc=mix(","    if(J+H>.002){vec3 was=col,gc=mix(")
+    r("(.40+.45*wm+1.1*dot(alb,vec3(.33))*(.5+.8*m.y)))*uGw.w;}}","(.40+.45*wm+1.1*dot(alb,vec3(.33))*(.5+.8*m.y)))*uGw.w;blue=1.-dot(was,vec3(1.))/max(dot(col,vec3(1.)),1e-5);}}")
+    r("clamp(vCur.w,0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),0.);","clamp(vCur.w+D*step(.003,wm),0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),-wm*(1.-blue));",2)
