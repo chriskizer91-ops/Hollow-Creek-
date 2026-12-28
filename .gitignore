@@ -3,3 +3,5 @@ build/test.html
 __pycache__/
 salt-pan/build/*.html
 salt-pan/out/
+salt-pan/studio/models/*.spm.gz
+salt-pan/studio/models/*.part
