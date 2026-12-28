@@ -43,7 +43,9 @@ S.view=()=>{const t=GAME.car;let q=S.cam,v=null;if(typeof q==='string'){if(CREW.
   S.dt=0;return S.last=q||camUpdate(0);};
 S.cut=()=>{CREW.cut();S.fresh=true;};
 /* the eye, the mirrors round the truck and the far shadows want a few pictures before the first that counts */
-S.settle=(n=10)=>{for(let i=0;i<n;i++){S.dt=0;render(1/60);}S.fresh=false;};
+S.settle=()=>{for(let i=0;i<4;i++){S.dt=0;render(1/60);}for(let i=0;i<9;i++)warm(.25,0);S.fresh=false;};
+/* a picture for the eye only, made the way the film's are: the eye measures the summed light, and that is a little less than what a single picture has */
+const warm=(dt,go)=>{let i=0;OPTIC.shoot(2,()=>{S.dt=i?0:go;for(const f of S.each)f(i,2);render(i++?1e-4:dt);});};
 S.at=async T=>{const i=Math.max(0,Math.min(TAKES.n,Math.round(T*TAKES.hz))),lead=Math.min(i,45);await TAKES.seek(i-lead);if(SLATE.hour!==null&&Math.abs(CLOCK.h-SLATE.hour)>1e-6)CLOCK.set(SLATE.hour,true);await S.sky();S.cut();S.T=(i-lead)/TAKES.hz;
   /* the camera and what floats get a run-up of three quarters of a second */
   for(let k=0;k<lead;k++){TAKES.step();S.dt=1/TAKES.hz;S.T+=S.dt;if(k>lead-4)render(1/TAKES.hz);else S.view();}S.T=i/TAKES.hz;S.settle();return S.T;};
@@ -52,7 +54,7 @@ const run=w=>{const k=Math.max(1,Math.ceil(w*TAKES.hz-1e-6));if(k>TAKES.n)return
 S.picture=({fps=30,sub=32,soft=0,shutter=.5,speed=1}={})=>{const dt=1/fps,to=S.T+dt*speed;if(Math.ceil(to*TAKES.hz-1e-6)>TAKES.n)return false;if(S.fresh)S.settle();OPTIC.set(soft);const from=to-dt*speed*shutter;let i=0;
   OPTIC.shoot(sub,x=>{const w=from+(to-from)*x;run(w);S.T=w;S.dt=i?0:dt;for(const f of S.each)f(i,sub);render(i++?1e-4:dt);});S.T=to;keep();TAKES.between(null);return true;};
 /* the same way without drawing it: for a worker that begins in the middle of a shot. The last ones are drawn, small effort, for the eye and what else goes by the pictures before */
-S.skip=(n,{fps=30,shutter=.5,speed=1,draw=20}={})=>{const dt=1/fps;for(let j=0;j<n;j++){const to=S.T+dt*speed,w=to-dt*speed*shutter*.5;if(!run(w))return false;S.T=w;S.dt=dt;if(j<n-draw)S.view();else render(dt);S.T=to;TAKES.between(null);}return true;};
+S.skip=(n,{fps=30,shutter=.5,speed=1,draw=20}={})=>{const dt=1/fps;for(let j=0;j<n;j++){const to=S.T+dt*speed,w=to-dt*speed*shutter*.5;if(!run(w))return false;S.T=w;S.dt=dt;if(j<n-draw)S.view();else warm(dt,dt);S.T=to;TAKES.between(null);}return true;};
 S.still=({sub=32,soft=0}={})=>{if(S.fresh)S.settle();OPTIC.set(soft);S.dt=0;let i=0;OPTIC.shoot(sub,()=>{for(const f of S.each)f(i,sub);i++;render(1e-4);});keep();return true;};
 /* the browser wipes the picture as soon as it has shown it: it is taken off the canvas the moment it is drawn */
 const keep=()=>{const w=cv.width,h=cv.height;if(!S.pix||S.pix.length!==w*h*4)S.pix=new Uint8ClampedArray(w*h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.pixelStorei(gl.PACK_ALIGNMENT,1);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(S.pix.buffer));S.pw=w;S.ph=h;};
