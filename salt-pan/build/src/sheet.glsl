@@ -143,10 +143,13 @@ void main(){
   /* bright threads of sunlight on the floor */
   if(uWa.z>0.&&cover<1.&&fp<.12){float c1=texture(uRip,wp/3.1+t*vec2(.010,.006)).z,c2=texture(uRip,vec2(wp.y,-wp.x)/2.3-t*vec2(.009,.012)).z,c=c1+c2;alb*=mix(1.,.80+1.05*pow(clamp(.5+c*.055,0.,1.),4.),uWa.z*smoothstep(.02,.18,dep)*(1.-smoothstep(.9,2.4,dep))*(1.-smoothstep(.05,.12,fp)));}
   /* what comes through it, and what it gives back itself: white sand, then turquoise, then blue */
-  float road=dep*(1.+1./max(V.y,.33));vec3 thru=exp(-vec3(3.3,.40,.12)*2.1*pow(dep,.62)*(1.06+.093/max(V.y,.33))),scat=mix(vec3(.022,.27,.32),vec3(.008,.085,.20),smoothstep(.55,1.7,dep));float mk=(mud*.55+(.25*churn*n1.y+min(ch,1.)*.45)*(1.-.6*sand))*(1.-exp(-road*4.));
+  float road=dep*(1.+1./max(V.y,.33));vec3 thru=exp(-vec3(3.6,.51,.125)*2.1*pow(dep,.66)*(.92+.21/max(V.y,.28))),scat=mix(vec3(.022,.258,.332),vec3(.008,.085,.20),smoothstep(.55,1.7,dep));float mk=(mud*.55+(.25*churn*n1.y+min(ch,1.)*.45)*(1.-.6*sand))*(1.-exp(-road*4.));
   /* the holes up on the land hold still water that has stood on its mud: as brown, red or black as that is */
   float hole=smoothstep(.08,.30,lev);mk=mix(mk,1.-exp(-road*7.),hole);thru=mix(thru,vec3(exp(-dep*6.)),hole);scat=mix(scat,cm*.36,hole);
-  vec3 body=alb*thru+scat*(1.-thru.r)*uWa.y;body=mix(body,cm*.42*(1.-.5*(1.-thru.g)),clamp(mk,0.,1.)*(1.-cover));
+  vec3 body=alb*thru+scat*(1.-thru.r)*uWa.y;
+  /* by day the side of a wave that leans to you shows more of the water and a longer way through it, the side that leans away shows the sky */
+  if(uWa.z>0.&&dep>.08){float cl_=1.-smoothstep(8.,50.,dist),le=clamp(dot(sl,V.xz/max(length(V.xz),.05))*(7.+7.*cl_)*(1.-.5*V.y)-(r0.z*k0+r1.z*k1)*2.6*cl_,-.45,.62)*(1.-.62*smoothstep(.45,.9,V.y))*smoothstep(.08,.45,dep)*uWa.z;body*=vec3(1.+le*1.25,1.+le*.80,1.+le*.55);}
+  body=mix(body,cm*.42*(1.-.5*(1.-thru.g)),clamp(mk,0.,1.)*(1.-cover));
   body=mix(dot(body,vec3(.33))*vec3(.27,.24,.36),body,smoothstep(0.,.6,uWa.y));   /* (as the sun goes the bed goes dark and violet under the mirror) */
   float foam=clamp(ch*1.1-.25,0.,1.)*smoothstep(.35,.75,n1.x*.35+gr.g*.65)*(1.-cover*.7);{float ln=(1.-smoothstep(0.,.010+.010*n1.w,dep))*(1.-cover)*sand*smoothstep(.35,.65,n1.y+.25*sin(t*.7+n0.x*40.));foam=max(foam,ln*.55*(1.-smoothstep(12.,40.,dist)));}
   body=mix(body,vec3(.72,.75,.77),foam*.8);F*=1.-.8*foam;
@@ -165,13 +168,15 @@ void main(){
   if(wm>.003){float px=2./(uProj[1][1]*uRes.y);vec4 k=skyDome4(R,max(log2((px*.8+sg*1.6)*float(textureSize(uSkyTex,0).x)*.1591549),0.));vec3 mir=skyLit(k);
     if(uStars>0.&&k.a>.1&&sg<.05){float w2=sg*1.4;mir+=starsNew(R,sqrt(px*px*.6+w2*w2),dot(mir,vec3(.33)))*k.a*k.a*px*px/(px*px+w2*w2*2.);}
     mir+=skySun(R,px*.6+sg*1.2)*k.a*k.a;
-    if(uMi.x>.5){vec2 u0=gl_FragCoord.xy/uRes;float A0=textureLod(uMir,u0,0.).a,D0=A0>1.4&&A0<4e4?dist*max(A0/vCur.w-1.,0.):60.;vec2 u=mirAt(vP,R,D0);if(u.x>.001&&u.x<.999&&u.y>.001&&u.y<.999){vec4 c=textureLod(uMir,u,0.);if(c.a>1.4&&c.a<4e4){mir=min(c.rgb,vec3(60.));D=max(D0,.5);}}}
+    if(uMi.x>.5){vec2 u0=gl_FragCoord.xy/uRes;float A0=textureLod(uMir,u0,0.).a,D0=A0>1.4&&A0<4e4?dist*max(A0/vCur.w-1.,0.):60.;vec2 u=mirAt(vP,R,D0);if(u.x>.001&&u.x<.999&&u.y>.001&&u.y<.999){vec4 c=textureLod(uMir,u,0.);if(c.a>1.4&&c.a<4e4){/* (a glint on the truck's steel is one dot of that small picture, a white square in the water: what is brighter than the sky is held back, all but the red of the tail lamps) */mir=min(c.rgb,vec3(60.));float mx=max(mir.r,max(mir.g,mir.b)),lm=(1.4+3.*uWa.y)*dot(uSkyHor*.36+uSkyZen*.64,vec3(.33));if(mx>lm)mir*=mix(1.,lm/mx,smoothstep(.10,.28,max(mir.g,mir.b)/max(mir.r,1e-4)));D=max(D0,.5);}}}
     col+=mir*wm;}
   /* ---- the blue: churned glow mud, and the water over it */
   if(uGw.w>0.){float J=wa.a*(1.-.25*cover*(1.-press))*mix(1.,.62+.76*gr.r,gk*.8),H=textureLod(uWake,gl_FragCoord.xy/uRes,3.2).a*.16+textureLod(uWake,gl_FragCoord.xy/uRes,4.6).a*.20;
     /* turquoise where it is strong, a deep blue where it is weak, nearly white where the wheel has only just been; and round it a shimmer in the water */
     if(J+H>.002){vec3 g=mix(vec3(.015,.13,.85),vec3(.045,.62,.95),smoothstep(.05,.62,J))*J+vec3(.42,.50,.42)*max(J-1.05,0.)*.8;col+=(g+vec3(.004,.085,.75)*H*(.55+.45*wm))*uGw.w;}}
   col=fogOver(col,vP,dist);
+  /* by night a beach far off sinks into the haze: seen from its edge it would be one pale line, ruled along the horizon */
+  {float q=(1.-uWa.y)*cover*.85*smoothstep(90.,520.,dist);if(q>.003)col=mix(col,hazeCol(-V),q);}
   if(any(equal(floatBitsToUint(col)&uvec3(0x7f800000u),uvec3(0x7f800000u))))col=vec3(0.);
   oCol=vec4(min(col,vec3(6e4)),clamp(vCur.w,0.,59000.));oNrm=vec4(octEnc(normalize(mix(vec3(0,1,0),Nc,cover))),mix(.05,.86,cover),0.);
   /* what is mirrored moves as the thing mirrored moves, the ground as the ground */
