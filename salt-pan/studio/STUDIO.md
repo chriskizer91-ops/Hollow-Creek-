@@ -35,3 +35,14 @@ Division (one maker each):
 Each maker works only in its own folder `studio/<name>/`: the scripts that make the model (kept in the repository, so they must run from start to end by one command, `python3 make.py`, in under about 15 minutes and give the same result every time), `out/<name>.spm.gz` made by `pack()`, and pictures `out/*.jpg` made by `view()`. Seeds fixed, no downloads, nothing copied from anywhere: everything is made by us.
 
 The set's shader makes the finish (paint, glass, rubber, mud, salt, water, blue light): the model gives shape, materials by their film names, uv in metres where a direction matters (brushed metal, cloth, leaves, tyre walls), and `info`.
+
+## One drive, several workers
+
+`await f.saveTake('x.take')` writes the drive to a file (2 to 8 MB), `await f.loadTake('x.take')` in another process drives it again and stops with an error if a single step is off. After that both draw the same picture: 1 of 255 at most, measured with `SET.at(1.5); SET.picture({sub:2})` in two processes. What to keep to:
+
+- the inputs alone are not enough (two pages with the same inputs are metres apart after a few seconds), so never repeat a drive by its hands: use the file
+- the same `out/set.html` in all workers; a take from another build is refused
+- loading takes about as long as the drive (longer on a busy computer), once for each worker
+- the camera is not in the take: give every worker the same shot
+- a jump into the take draws some pictures before the first one that counts (`SET.at` does that); keep no picture drawn without it
+- begin a shot a second into the drive, so that the wake and the spray are there already

@@ -10,6 +10,7 @@
      SET.still({sub,soft})          draws the moment again without going on
      await SET.png()                what was drawn
      SET.close()                    back in the game
+     await SET.save()               the drive as text; await SET.take(text) puts it into another page, which then drives it again and has the same take, to the last digit
      SET.load.push(async()=>{...})  something the set needs before it is ready (a model); film.js waits for all of them. SET.file('models/x.spm.gz') gives a file of studio/
      SET.each.push((i,n)=>{...})    something to be done before every sub picture, i of n
    A film made twice comes out the same; two processes can each make a part of it. */
@@ -27,6 +28,9 @@ S.drive=async o=>{if(S.on)S.close();const A=WG.mlA;GAME.hold=true;TAKES.drop();i
   let list=o.hands,f=typeof list==='function'?list:(()=>{const L=list.slice();let e=0,q=0;return t=>{while(q<L.length&&t>=e+L[q].s-1e-9)e+=L[q++].s;return q<L.length?L[q]:null;};})();
   for(let i=0;i<TAKES.max*60&&TAKES.on;i++){const h=f(i/60,GAME.car);if(!h)break;inp(h);APP.t+=1/60;TAKES.drive(1/60);TAKES.between(null);if(i%3===2)await wait(4);}
   if(TAKES.on)TAKES.stop();inp({brk:1});return {seconds:TAKES.n/TAKES.hz,MB:Math.round(TAKES.bytes/1e6),why:TAKES.why};};
+/* a drive from another page. It is driven once more here (about as long as it lasted, on a free computer), and every step is compared with the file: if one is off, the film would jump where two parts meet */
+S.save=()=>TAKES.save(true);
+S.take=async t=>{if(S.on)S.close();const r=await TAKES.load(t);if(!r.ok||r.off)throw Error('the take did not come over: '+r.why);return {seconds:r.n/TAKES.hz};};
 /* ---------- the camera comes in ---------- */
 S.ready=async()=>{for(const f of S.load)await f();};
 S.open=async(w=S.WH[0],h=S.WH[1])=>{if(!TAKES.has)throw Error('no take');const F=HCphoto;S.was={photo:APP.photo,ev:F.ev,en:RESO.enabled,hour:CLOCK.h};S.on=SLATE.open=true;GAME.hold=true;F.open=true;F.save=false;APP.photo=true;F.ev=1;TAKES.home();

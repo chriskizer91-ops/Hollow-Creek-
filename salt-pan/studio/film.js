@@ -1,5 +1,5 @@
 // SALT PAN, the film set. Opens the game without a screen at Ultra and gives a hand on it. See STUDIO.md.
-//   const {open}=require('./film');  const f=await open({W:1920,H:864});   await f.ev('js in the game');   await f.save('a.png');   await f.close();
+//   const {open}=require('./film');  const f=await open({W:1920,H:864});   await f.ev('js in the game');   await f.save('a.png');   await f.saveTake('a.take');  (another process: await f.loadTake('a.take'))   await f.close();
 //   node film.js serve 7020 [W] [H]      keeps a set open; curl -s --noproxy '*' --data-binary 'js' 'http://127.0.0.1:7020/?/tmp/a.png' runs js and saves the picture; 'reload' opens it anew
 const fs=require('fs'),path=require('path'),http=require('http'),cp=require('child_process');let chromium;try{({chromium}=require('playwright'));}catch(e){({chromium}=require('/opt/node22/lib/node_modules/playwright'));}
 const HERE=__dirname,PAGE=process.env.SET_PAGE||path.join(HERE,'out/set.html'),wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -20,7 +20,7 @@ exports.open=async({W=1920,H=864,quality='ultra',log=()=>{},page=PAGE}={})=>{
   for(let i=0;i<300;i++){try{if(await p.evaluate(()=>{const l=__ml.land();return !!(l.soil&&l.at)||!!l.no;}))break;}catch(e){}await wait(500);}
   await ev("GAME.hold=true;SET.file=f=>fetch('https://set.files/'+f).then(r=>{if(!r.ok)throw Error('no file '+f);return r.arrayBuffer();});SET.WH=["+W+","+H+"];1");
   await ev("SET.ready().then(()=>1)");
-  return {page:p,ev,W,H,save:async f=>{const s=await ev('SET.png()');fs.mkdirSync(path.dirname(path.resolve(f)),{recursive:true});fs.writeFileSync(f,Buffer.from(s,'base64'));return f;},close:()=>b.close(),pid:b.process?b.process()?.pid:0};};
+  return {page:p,ev,W,H,save:async f=>{const s=await ev('SET.png()');fs.mkdirSync(path.dirname(path.resolve(f)),{recursive:true});fs.writeFileSync(f,Buffer.from(s,'base64'));return f;},saveTake:async f=>{fs.mkdirSync(path.dirname(path.resolve(f)),{recursive:true});fs.writeFileSync(f,Buffer.from(await ev('SET.save()'),'base64'));return f;},loadTake:async f=>JSON.parse(await p.evaluate(t=>window.__ev('SET.take('+JSON.stringify(t)+').then(r=>JSON.stringify(r))'),fs.readFileSync(f).toString('base64'))),close:()=>b.close(),pid:b.process?b.process()?.pid:0};};
 if(require.main===module&&process.argv[2]==='serve')(async()=>{const [,,,port=7020,W=960,H=432]=process.argv,LOG=[],log=s=>LOG.push(s);let f=await exports.open({W:+W,H:+H,log});
   http.createServer((q,r)=>{let d='';q.on('data',x=>d+=x);q.on('end',async()=>{const t=Date.now(),a=decodeURIComponent((q.url.split('?')[1]||'').split('&')[0]);let o;
     try{if(d.trim()==='reload'){await f.close();f=await exports.open({W:+W,H:+H,log});o='open';}else o=await f.ev(d);if(a)await f.save(a);o=typeof o==='string'?o:JSON.stringify(o);}catch(e){o='FAIL '+String(e).slice(0,900);}
