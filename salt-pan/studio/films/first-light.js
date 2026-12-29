@@ -11,4 +11,4 @@ F.shot('blue',3.6,6.6,{take:'blue',at:3,soft:2,shutter:.35,each:air(.2,.3),cam:F
 F.shot('violet',6.6,9.2,{take:'south',at:4.4,hour:5.35,soft:3,shutter:.35,bright:1.12,each:air(.5,.6),cam:F.glide({d:2.7,az:104,el:2,mm:30,k:12,aim:[1.35,-.45,.75],hand:.01},{d:2.4,az:92,el:1.5})});
 F.shot('sun',9.2,12.4,{take:'south',at:6,hour:6.18,soft:2,shutter:.4,each:air(.5,.6),cam:F.glide({d:8.6,az:98,el:2.4,mm:38,k:5,aim:[.1,.05,0]},{d:7.6,az:80,el:2})});
 F.shot('gone',12.4,16,{take:'east',at:7.6,hour:6.12,bright:.8,each:air(.16,1),cam:F.stand([-452,1523.4,.5],{mm:32,ease:7,aim:[0,.1,0]})});
-F.show={title:{text:'SALT PAN',a:.7,b:2.9,out:3.55},credit:{text:'NOIZY STUDIO PRODUCTIONS',a:13.6,b:15.8},fade:[15.3,16]};
+F.show={title:{text:'SALT PAN',a:.7,b:2.9,out:3.55},credit:{text:'NOIZY STUDIO PRODUCTIONS',a:13.6,b:15.8,y:.88,dim:.35},fade:[15.3,16]};
