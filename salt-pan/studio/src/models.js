@@ -4,7 +4,7 @@
      SET.film={truck:true,plants:true}   on and off, for comparison (at any time; both off before SET.ready: they are not even read, and come in at the first SET.open after they are switched on)
      MODELS.load()                        reads all files (the set does it by itself while it opens; what is missing is left out and the game's own is drawn)
      MODELS.front()                       how near to the lens the picture may begin (the set's near limit), from what stands there: 4 cm in the cabin, 30 cm in the open
-     MODELS.S                             numbers to turn: dust (salt and dust on the truck), wiped, drops, amb, fine (how coarse a shape may be, in dots), shadeFine (the same in the shadow maps), skyFine (and in the small pictures of the sky's light close by), clod (how bright flying soil is), dots (truck and plants painted once a dot; false: piece by piece, the same picture, with reeds close by at twice the cost),
+     MODELS.S                             numbers to turn: dust (salt and dust on the truck), wiped, drops, amb, fine (how coarse a shape may be, in dots), melt (one step of it goes over into the next through the sub pictures; false: at once), shadeFine (the same in the shadow maps), skyFine (and in the small pictures of the sky's light close by), clod (how bright flying soil is), dots (truck and plants painted once a dot; false: piece by piece, the same picture, with reeds close by at twice the cost),
                                           reach (how far off the plants are the film's, metres), palms (how many of them at most)
      MODELS.info()                        what is loaded, how many triangles the last sub picture took
      MODELS.again('truck-body')           reads one file anew (the workshop has made a better one)
@@ -14,7 +14,7 @@
    A picture of three sub pictures or fewer (looking, setting the exposure) gets shapes five times coarser: judge a still with four or more.
    ===================================================================================== */
 const MODELS=(()=>{
-const S={ready:false,F:{},fine:1.4,shadeFine:1.2,skyFine:7,most:14,dots:true,dust:.26,drops:1,wiped:.85,amb:[.75,1.05],lamp:.55,clod:.8,pic:{palms:2048,reeds:1024,mangrove:1024,small:512,flare:1024},reach:{palm:95,reed:13,mang:70,small:9,flare:42},palms:14,as:null,tris:0,shade:0,open:[0,0],draws:0,err:[],missing:[]};
+const S={ready:false,F:{},fine:1.4,melt:true,shadeFine:1.2,skyFine:7,most:14,dots:true,dust:.26,drops:1,wiped:.85,amb:[.75,1.05],lamp:.55,clod:.8,pic:{palms:2048,reeds:1024,mangrove:1024,small:512,flare:1024},reach:{palm:95,reed:13,mang:70,small:9,flare:42},palms:14,as:null,tris:0,shade:0,open:[0,0],draws:0,err:[],missing:[]};
 const SRC=String.raw`@@FILM_GLSL@@`,VS=SRC.slice(SRC.indexOf('//@VS')+5,SRC.indexOf('//@GEO')),GEO=SRC.slice(SRC.indexOf('//@GEO')+6,SRC.indexOf('//@FS')),FS=SRC.slice(SRC.indexOf('//@FS')+5),HEAD=SRC.slice(0,SRC.indexOf('//@VS'));
 const KIND={paint:0,metal:1,chrome:2,rubber:3,lens:4,lamp:5,glass:6,cloth:7,leather:8,skin:9,plastic:10,wood:11,leaf:12,bark:13,paper:14,stone:15,salt:16,sand:16,flame:17},BUMP={grain:1,leather:2,cast:3,brushed:4,weave:5,orange:6,fibre:7},LAMP={head:1,tail:2,brake:3,amber:4,reverse:5,roof:6,ditch:6};
 const HANDS=/glove|shirt|skin|button/,STR=20,rest=()=>new Promise(r=>setTimeout(r,0));let G,P={},matT=null,matN=0,matD=new Float32Array(512*8*4),pieT=null,pieN=0,pieD=new Float32Array(256*64*4);
@@ -67,18 +67,28 @@ function part(name,vb,I,q,F,o){const nv=q.nv,U=new Uint16Array(vb.buffer,vb.byte
   /* which of the six ways a corner faces */
   const way=new Uint8Array(nv);for(let i=0,u=0;i<nv;i++,u+=10){const nx=(U[u+4]<<16>>16)/32767,nz=(U[u+5]<<16>>16)/32767,ax=Math.abs(nx),az=Math.abs(nz),ny=1-ax-az;way[i]=ny>.5?0:ny<-.5?1:ax>az?(nx>0?2:3):(nz>0?4:5);}
   const LF=o.leaf&&F.mats.some(m=>LEAF.test(m.name))?leaves(vb,I,nv,F.mats):null,lr=LF?new Uint32Array(nv):null,NO=0xffffffff,rep=new Uint32Array(nv),top=1<<Math.ceil(Math.log2(Math.min(nv,I.length)*1.6+2)),tab=new Int32Array(top),k1=new Uint32Array(nv),k2=new Uint32Array(nv),best=new Uint32Array(nv),seen=new Int32Array(top*2);
-  /* a list with cells of c out of the list L0. bare: only the shape */
-  const thin=(L0,c,lv,bare)=>{const s0=x0[0]/c,s1=x0[1]/c,s2=x0[2]/c,mask=(1<<Math.ceil(Math.log2(Math.min(nv,L0.length)*1.6+2)))-1,turned=bare||(o.leaf||o.soft)&&c>.01,loose=bare||o.soft&&c>.05;tab.fill(-1,0,mask+1);rep.fill(NO);if(LF)LF.rep(lr,...o.leaf[lv]);
-    for(let e=0;e<L0.length;e++){const i=L0[e];if(rep[i]!==NO||LF&&LF.at[i]>=0)continue;const u=i*10,b=i*STR,ix=U[u]*s0|0,iy=U[u+1]*s1|0,iz=U[u+2]*s2|0;
+  /* (where two sheets meet at an edge there are two corners at one place, each with its own direction or material. Thinned each for itself they would go apart, by as much as a cell: a crack as wide as a dot
+     along every fold, and the light from behind in it, dotted. So of each list it is also kept where its corners lie (W), and what lay at one place before lies at one place again) */
+  const weld=!!o.weld,W=[],one=weld?(()=>{const m=(1<<Math.ceil(Math.log2(nv*1.6+2)))-1,t=new Int32Array(m+1).fill(-1),to=new Uint32Array(nv);for(let i=0,u=0;i<nv;i++,u+=10){let h=(Math.imul(U[u]|U[u+1]<<16,0x9E3779B1)^Math.imul(U[u+2]+1,0x85EBCA6B))>>>0;h=(h^h>>>15)&m;let j;while((j=t[h])>=0){const v=j*10;if(U[v]===U[u]&&U[v+1]===U[u+1]&&U[v+2]===U[u+2])break;h=h+1&m;}if(j<0)t[h]=j=i;to[i]=j;}return to;})():null;
+  if(weld)W.push(I.map(i=>one[i]));
+  const head=weld?new Int32Array(nv):null,up=i=>{while(rep[i]!==i)i=rep[i]=rep[rep[i]];return i;};
+  /* a list with cells of c out of the list L0. bare: only the shape. w0: where its corners lie */
+  const thin=(L0,c,lv,bare,w0)=>{const s0=x0[0]/c,s1=x0[1]/c,s2=x0[2]/c,mask=(1<<Math.ceil(Math.log2(Math.min(nv,L0.length)*1.6+2)))-1,turned=bare||(o.leaf||o.soft)&&c>.01,loose=bare||o.soft&&c>.05;tab.fill(-1,0,mask+1);rep.fill(NO);if(LF)LF.rep(lr,...o.leaf[lv]);
+    for(let e=0;e<L0.length;e++){const i=L0[e];if(rep[i]!==NO||LF&&LF.at[i]>=0)continue;const u=(w0?w0[e]:i)*10,b=i*STR,ix=U[u]*s0|0,iy=U[u+1]*s1|0,iz=U[u+2]*s2|0;
       /* (corners that face quite different ways stay apart: an edge stays an edge) */
       const a=(ix|iy<<13|(turned?0:way[i])<<26)>>>0,d=(bare?iz:iz|B[b+6]<<16|(loose?0:B[b+7])<<24)>>>0;let h=(Math.imul(a,0x9E3779B1)^Math.imul(d,0x85EBCA6B))>>>0;h=(h^h>>>15)&mask;let j;while((j=tab[h])>=0&&(k1[j]!==a||k2[j]!==d))h=h+1&mask;if(j<0){tab[h]=i;k1[i]=a;k2[i]=d;rep[i]=i;best[i]=i;}else{rep[i]=j;if(big[i]>big[best[j]])best[j]=i;}}
     const L=new Uint32Array(L0.length),mk=mask*2+1;let n=0;seen.fill(-1,0,mk+1);const of=LF?i=>LF.at[i]>=0?lr[i]:best[rep[i]]:i=>best[rep[i]];
+    if(w0){/* the corners that stand for others, and then those among them that must lie at one place: the place of the one with the largest triangle */
+      const at=new Uint32Array(L0.length),go=new Uint32Array(L0.length),P=new Uint32Array(L0.length);for(let e=0;e<L0.length;e++){go[e]=of(L0[e]);at[e]=rep[L0[e]];}head.fill(-1);
+      for(let e=0;e<L0.length;e++){const w=w0[e],a=up(at[e]),b=head[w];if(b<0){head[w]=a;continue;}const q=up(b);if(q!==a){if(big[best[a]]>big[best[q]]){rep[q]=a;}else rep[a]=q;}}
+      for(let i=0;i<L0.length;i+=3){const a=go[i],b=go[i+1],d=go[i+2],x=one[best[up(at[i])]],y=one[best[up(at[i+1])]],z=one[best[up(at[i+2])]];if(x===y||y===z||x===z)continue;P[n]=x;L[n++]=a;P[n]=y;L[n++]=b;P[n]=z;L[n++]=d;}
+      W.push(P.slice(0,n));return L.slice(0,n);}
     for(let i=0;i<L0.length;i+=3){const a=of(L0[i]),b=of(L0[i+1]),d=of(L0[i+2]);if(a===b||b===d||a===d)continue;
       /* (the same three corners are drawn once) */const p=Math.min(a,b,d),r=Math.max(a,b,d),m=a+b+d-p-r;let h=(Math.imul(p,0x9E3779B1)^Math.imul(m,0x85EBCA6B)^Math.imul(r,0xC2B2AE35))>>>0;h=(h^h>>>14)&mk;let t,dup=false;while((t=seen[h])>=0){const x=L[t],y=L[t+1],z=L[t+2],e=Math.min(x,y,z),g=Math.max(x,y,z);if(e===p&&g===r&&x+y+z-e-g===m){dup=true;break;}h=h+1&mk;}if(dup)continue;seen[h]=n;L[n++]=a;L[n++]=b;L[n++]=d;}
     return L.slice(0,n);};
   /* (made out of the thinnest list that has cells of a third or less: the same shape, and quicker by far. What is all shape needs no list of its own as long as it is that fine) */
-  const lists=[I],from=c=>{let l=LF?0:o.lod.length;while(l>0&&!(o.lod[l-1]*3.2<=c&&lists[l]))l--;return lists[l];};o.lod.forEach((c,lv)=>lists.push(thin(from(c),c,lv,false)));const NL=lists.length;let glassy=lens.some(Boolean);
-  if(o.solid){const see=i=>lens[B[i*STR+6]];for(const c of o.solid){let L=from(c);if(glassy)L=L.filter((v,i)=>!see(L[i-i%3]));lists.push(thin(L,c,0,true));}}
+  const lists=[I],from=c=>{let l=LF?0:o.lod.length;while(l>0&&!(o.lod[l-1]*3.2<=c&&lists[l]))l--;return lists[l];};o.lod.forEach((c,lv)=>{const L=from(c);lists.push(thin(L,c,lv,false,weld?W[lists.indexOf(L)]:null));});const NL=lists.length;let glassy=lens.some(Boolean);
+  if(o.solid){const see=i=>lens[B[i*STR+6]];for(const c of o.solid){const A=from(c);let L=weld?W[lists.indexOf(A)]:A;if(glassy)L=L.filter((v,i)=>!see(A[i-i%3]));lists.push(thin(L,c,0,true));}}
   /* the pieces: which one each corner belongs to. A triangle goes with its last corner, that is the one whose number the card hands on */
   const g=o.turn?[Math.ceil(Math.max(-q.mn[0],q.mx[0])*1.06/o.cell),Math.max(1,Math.ceil(sz[2]/o.cell)),ROUND]:sz.map(a=>Math.max(1,Math.min(48,Math.ceil(a/o.cell)))),N0=g[0]*g[1]*g[2],gs=g.map(a=>a/65536),W6=o.dir?6:1,PN=glassy?whole(U,B,I,nv,lens,sz):null,raw=new Int32Array(N0*W6+(PN?PN.n:0)).fill(-1),at=new Uint32Array(nv);
   for(let i=0;i<nv;i++){if(PN&&PN.of[i]>=0){at[i]=N0*W6+PN.of[i];continue;}const u=i*10;let c;if(o.turn){const x=q.mn[0]+U[u]*x0[0],y=q.mn[1]+U[u+1]*x0[1];c=(Math.min(g[0]-1,Math.hypot(x,y)/o.cell|0)*g[1]+(U[u+2]*g[1]/65536|0))*ROUND+Math.min(ROUND-1,(Math.atan2(y,x)/(2*Math.PI)+.5)*ROUND|0);}else c=((U[u]*gs[0]|0)*g[1]+(U[u+1]*gs[1]|0))*g[2]+(U[u+2]*gs[2]|0);at[i]=o.dir?c*6+way[i]:c;}
@@ -87,9 +97,11 @@ function part(name,vb,I,q,F,o){const nv=q.nv,U=new Uint16Array(vb.buffer,vb.byte
   if(o.turn){p.ring=new Uint16Array(N);p.arc=new Uint8Array(N);p.rings=g[0]*g[1];}
   raw.forEach((n,r)=>{if(n<0||r>=N0*W6)return;const c=o.dir?r/6|0:r;if(o.dir)p.way[n]=r%6;if(o.turn){p.ring[n]=c/ROUND|0;p.arc[n]=c%ROUND;}});
   const total=lists.reduce((a,l)=>a+l.length,0),out=new Uint32Array(total);let put=0;const BX=p.BX;
-  for(let l=0;l<NL;l++){const L=lists[l],n=new Uint32Array(N+1),t=new Uint16Array(L.length/3);for(let i=2,j=0;i<L.length;i+=3,j++){const c=t[j]=raw[at[L[i]]];n[c+1]+=3;}for(let c=0;c<N;c++)n[c+1]+=n[c];const m=n.slice();
-    for(let i=0,j=0;i<L.length;i+=3,j++){const c=t[j],d=put+m[c],b=c*6;m[c]+=3;for(let k=0;k<3;k++){const v=L[i+k],u=v*10;out[d+k]=v;for(let e=0;e<3;e++){const w=U[u+e];if(w<BX[b+e])BX[b+e]=w;if(w>BX[b+3+e])BX[b+3+e]=w;}}}
-    for(let c=0;c<N;c++){p.rg[(c*NL+l)*2]=put+n[c];p.rg[(c*NL+l)*2+1]=n[c+1]-n[c];}p.whole[l*2]=put;p.whole[l*2+1]=n[nb];put+=L.length;lists[l]=null;}
+  /* (a corner that no longer lies where it lay is one more: what it is made of from ma, its place from mp) */
+  let ma=new Uint32Array(1<<16),mp=new Uint32Array(1<<16),nm=0;const mine_=weld?new Int32Array(nv):null;
+  for(let l=0;l<NL;l++){const L=lists[l],wl=weld&&l?W[l]:null,n=new Uint32Array(N+1),t=new Uint16Array(L.length/3);if(wl)mine_.fill(-1);for(let i=2,j=0;i<L.length;i+=3,j++){const c=t[j]=raw[at[L[i]]];n[c+1]+=3;}for(let c=0;c<N;c++)n[c+1]+=n[c];const m=n.slice();
+    for(let i=0,j=0;i<L.length;i+=3,j++){const c=t[j],d=put+m[c],b=c*6;m[c]+=3;for(let k=0;k<3;k++){let v=L[i+k],u=v*10;if(wl){u=wl[i+k]*10;if(one[v]!==wl[i+k]){let j=mine_[v];if(j<0){if(nm===ma.length){const x=new Uint32Array(nm*2),y=new Uint32Array(nm*2);x.set(ma);y.set(mp);ma=x;mp=y;}ma[nm]=v;mp[nm]=wl[i+k];j=mine_[v]=nm++;}v=nv+j;}}out[d+k]=v;for(let e=0;e<3;e++){const w=U[u+e];if(w<BX[b+e])BX[b+e]=w;if(w>BX[b+3+e])BX[b+3+e]=w;}}}
+    for(let c=0;c<N;c++){p.rg[(c*NL+l)*2]=put+n[c];p.rg[(c*NL+l)*2+1]=n[c+1]-n[c];}p.whole[l*2]=put;p.whole[l*2+1]=n[nb];put+=L.length;lists[l]=null;if(weld)W[l]=null;}
   for(let i=0;i<N*6;i++)BX[i]=q.mn[i%3]+BX[i]*x0[i%3];
   /* all that is only shape: the lists for the maps of the sun and the sky, in pieces of half a metre */
   if(o.solid){const c=.5,h=sz.map(a=>Math.max(1,Math.ceil(a/c))),M=h[0]*h[1]*h[2],D={N:M,nb:M,NL:o.solid.length,lod:o.solid.slice(1),BX:new Float32Array(M*6),rg:new Uint32Array(M*o.solid.length*2)};for(let i=0;i<M;i++)for(let e=0;e<3;e++){D.BX[i*6+e]=1e9;D.BX[i*6+3+e]=-1e9;}
@@ -97,7 +109,7 @@ function part(name,vb,I,q,F,o){const nv=q.nv,U=new Uint16Array(vb.buffer,vb.byte
       for(let i=0;i<L.length;i+=3){const c=of(L[i+2]),d=put+m[c],b=c*6;m[c]+=3;for(let k=0;k<3;k++){const v=L[i+k];out[d+k]=v;for(let e=0;e<3;e++){const w=q.mn[e]+U[v*10+e]*x0[e];if(w<D.BX[b+e])D.BX[b+e]=w;if(w>D.BX[b+3+e])D.BX[b+3+e]=w;}}}
       for(let c=0;c<M;c++){D.rg[(c*D.NL+l)*2]=put+n[c];D.rg[(c*D.NL+l)*2+1]=n[c+1]-n[c];}put+=L.length;}p.bare=D;}
   /* the corners in the order they are first asked for */
-  const V0=new Uint32Array(vb.buffer,vb.byteOffset,nv*5),V1=new Uint32Array(nv*5),V2=new Uint16Array(V1.buffer),to=rep.fill(NO);let nn=0;for(let i=0;i<total;i++){const v=out[i];let w=to[v];if(w===NO){w=to[v]=nn++;const a=v*5,b=w*5;V1[b]=V0[a];V1[b+1]=V0[a+1];V1[b+2]=V0[a+2];V1[b+3]=V0[a+3];V1[b+4]=V0[a+4];V2[w*10+9]=raw[at[v]];}out[i]=w;}
+  const V0=new Uint32Array(vb.buffer,vb.byteOffset,nv*5),V1=new Uint32Array((nv+nm)*5),V2=new Uint16Array(V1.buffer),to=nm?new Uint32Array(nv+nm).fill(NO):rep.fill(NO);let nn=0;for(let i=0;i<total;i++){const v=out[i];let w=to[v];if(w===NO){w=to[v]=nn++;const q=v<nv?v:ma[v-nv],a=q*5,b=w*5;V1[b]=V0[a];V1[b+1]=V0[a+1];V1[b+2]=V0[a+2];V1[b+3]=V0[a+3];V1[b+4]=V0[a+4];if(v>=nv){const e=mp[v-nv]*10,f=w*10;V2[f]=U[e];V2[f+1]=U[e+1];V2[f+2]=U[e+2];}V2[w*10+9]=raw[at[q]];}out[i]=w;}
   /* (which way a pane looks out of the truck: across its flattest side, away from the middle of the cabin) */
   if(PN)raw.forEach((n,r)=>{if(n<0||r<N0*W6)return;const w=PN.face[r-N0*W6],m=[0,1,2].map(i=>(BX[n*6+i]+BX[n*6+3+i])/2),v=[m[0]+.7,m[1]-1.2,m[2]];p.ch.push({i:n,m,out:w[0]*v[0]+w[1]*v[1]+w[2]*v[2]<0?w.map(a=>-a):w});});
   const vao=p.vao=gl.createVertexArray(),b=p.b=gl.createBuffer(),ib=p.ib=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,V1.subarray(0,nn*5),gl.STATIC_DRAW);
@@ -116,7 +128,7 @@ function pieces(L,f){const r=pieN;pieN+=2;if(pieN>64)throw Error('too many plant
 /* switched on only later: they are read when the camera comes in the next time */
 let asked=false;const want=async()=>{if(!asked)await bring();},bring=()=>load().catch(e=>{S.err.push(String(e&&e.stack||e));console.error('the film models: '+(e&&e.message||e)+' (the game\'s own are shown)');});
 /* what is read, and how it is cut */
-const LV=[[[0,.09,.235,.41,.59,.82,1],[-1,0,1]],[[0,.3,.65,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,1],[-1,1]]],TL_=[.0026,.0035,.0047,.0063,.0085,.0115,.0155,.021,.03,.05],BARE=[.012,.025,.05,.08],TR=(cell,o)=>Object.assign({cell,lod:TL_,solid:BARE,dir:1},o),ONE=k=>/^(axle)/.test(k)?{cell:.16}:{cell:9,dir:0},PALM={pic:S.pic.palms,cell:1.6,lod:[.006,.014,.03,.06,.12],leaf:LV},NEAR=['palm_tall','palm_bow','palm_sprout'],FILES={'truck-body':TR(.16,{cut:{cabin:(x,y,z)=>Math.abs(z)>.70&&Math.hypot(x+1.36,y-.50)<.64}}),'truck-wheel':TR(.09,{part:k=>/^cal/.test(k)?{cell:9,dir:0}:{turn:1}}),'truck-axles':TR(.16,{part:ONE}),'truck-frame':TR(.16),'truck-under':TR(.16),
+const LV=[[[0,.09,.235,.41,.59,.82,1],[-1,0,1]],[[0,.3,.65,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,1],[-1,1]]],TL_=[.0026,.0035,.0047,.0063,.0085,.0115,.0155,.021,.03,.05],BARE=[.012,.025,.05,.08],TR=(cell,o)=>Object.assign({cell,lod:TL_,solid:BARE,dir:1,weld:1},o),ONE=k=>/^(axle)/.test(k)?{cell:.16}:{cell:9,dir:0},PALM={pic:S.pic.palms,cell:1.6,lod:[.006,.014,.03,.06,.12],leaf:LV},NEAR=['palm_tall','palm_bow','palm_sprout'],FILES={'truck-body':TR(.16,{cut:{cabin:(x,y,z)=>Math.abs(z)>.70&&Math.hypot(x+1.36,y-.50)<.64}}),'truck-wheel':TR(.09,{part:k=>/^cal/.test(k)?{cell:9,dir:0}:{turn:1}}),'truck-axles':TR(.16,{part:ONE}),'truck-frame':TR(.16),'truck-under':TR(.16),
   palms:PALM,reeds:{pic:S.pic.reeds,cell:9,lod:[.002,.005,.014,.04],leaf:[LV[0],LV[1],LV[2],LV[4]]},mangrove:{pic:S.pic.mangrove,cell:1.2,lod:[.004,.010,.025,.06,.13],soft:1},small:{pic:S.pic.small,cell:9,lod:[.0012,.004,.012,.035],soft:1},flare:{pic:S.pic.flare,only:k=>/^(stake|flare|ember)$/.test(k),cell:9,lod:[.002,.006,.02]}};
 /* (where the reeds stand is laid out in any case: how they are bent belongs to a take, and a take must fit a page with the models and one without) */
 async function load(){const t0=performance.now(),F=S.F;G=R.G;MD=gl.getExtension('WEBGL_multi_draw');if(!REEDS.list)REEDS.init();if(!SET.film.truck&&!SET.film.plants)return 0;asked=true;
@@ -191,7 +203,10 @@ function loose(k,K,Mb,X,t,put){const q=Array.isArray(K.ropes)?K.ropes.find(r=>r.
   put(K.B[k],mul(Mb,M4T(...p),M4RZ(Math.atan2(g[0],g[1])*-1-a),M4RX(Math.atan2(g[2],g[1])+b),M4T(-p[0],-p[1],-p[2])),{});}
 /* ================= DRAWING =================
    E: what is looked at with: VP the matrix, e the eye (null: from the sun, straight), k dots for a metre (at one metre from the eye) */
-const eyeOf=(U,h)=>{const v=U.uVPnj||U.uVP;return {VP:U.uVP,e:U.uCam,k:Math.hypot(v[1],v[5],v[9])*h*.5,f:S.fine*idle()};},sunOf=(VP,n)=>({VP,e:null,min:S.least,k:Math.hypot(VP[0],VP[4],VP[8])*n*.5,f:S.fine*idle()});
+/* (a piece that comes nearer must not change its shape from one picture to the next. Each sub picture asks for a little more or less, all of them together for one whole step of the lists: so the finer shape comes in in one of them,
+   then in two, and nobody sees it come) */
+const step=()=>{const s=R.sub;return s&&s.n>3&&S.melt?Math.pow(1.36,OPTIC.pair(9)[0]-.5):1;};
+const eyeOf=(U,h)=>{const v=U.uVPnj||U.uVP;return {VP:U.uVP,e:U.uCam,k:Math.hypot(v[1],v[5],v[9])*h*.5,f:S.fine*idle()*step()};},sunOf=(VP,n)=>({VP,e:null,min:S.least,k:Math.hypot(VP[0],VP[4],VP[8])*n*.5,f:S.fine*idle()*step()});
 let UP=null;const last={};/* while the set only runs itself in (no picture is being made) a coarse truck and few palms will do */
 const idle=()=>R.sub&&R.sub.n>3?1:5;const u4=(k,v)=>{const u=UP.u[k];if(u)gl.uniform4f(u.loc,v[0],v[1],v[2],v[3]);},m4=(k,m)=>{const u=UP.u[k];if(u)gl.uniformMatrix4fv(u.loc,false,m);};
 /* one part. it: its place and how it moves; old: the same a moment before; see: its glass, or what is not glass; it.pad how far it may sway out of its box, it.scale */

@@ -1,6 +1,6 @@
 /* ================= SALT PAN: SPRAY, DUST AND MUD ON THE FILM SET (src/throw.js) ================= */
 //@COMMON
-uniform mat4 uM,uM1;uniform vec3 uOff,uRt,uUp,uGlo,uMud;uniform vec4 uTh;/* seconds since the picture's first moment, since the last sub picture; dots for a metre at one metre; the water */uniform vec2 uPix;uniform float uGn,uWh;
+uniform mat4 uM,uM1;uniform vec3 uOff,uRt,uUp,uGlo,uMud;uniform vec4 uTh;/* seconds since the picture's first moment, since the last sub picture; dots for a metre at one metre; the water */uniform vec2 uPix;uniform float uGn,uWh,uSt;
 uniform highp sampler2D uDepth;uniform highp sampler3D uVol,uLoc,uNz;uniform vec4 uCu;uniform vec3 uVo,uVs,uLs,uDst;uniform float uAir,uMd;
 float linz(float d){return uNear*uFar/(uFar+uNear-(d*2.-1.)*(uFar-uNear))*2.;}
 /* how a small ball of water sends light on, m 1: straight on. (The sum over all directions is 1; close to what the rays through a ball of water do) */
@@ -66,10 +66,10 @@ void main(){int kd=int(a3.z*255.+.5);float t=uTh.x-a1.w;if(t<0.){off();return;}v
 #ifndef MIR
   float zs=linz(textureLod(uDepth,s*.5+.5,0.).r);if(zs<c.w-max(a0.w*2.,.01)){off();return;}
 #endif
-  /* as long as it flies from one sub picture to the next: they lay the rest of the streak themselves */
-  vec4 b=uM1*vec4(P-a1.xyz*uTh.y,1.);vec2 d=b.w>.05?(s-b.xy/b.w)*uPix*.5:vec2(0.);float L=min(length(d),90.);d=L>.05?d/L:vec2(0.,1.);
+  /* as long as it flies from one sub picture to the next: they lay the rest of the streak themselves (DROPF) */
+  vec4 b=uM1*vec4(P-a1.xyz*uTh.y,1.);vec2 d=b.w>.05?(s-b.xy/b.w)*uPix*.5*uSt:vec2(0.);float L=min(length(d),90.);d=L>.05?d/L:vec2(0.,1.);
   /* (never narrower than .55 dots, or it would come out as a row of them.) How strong: a drop by its own area. One that is far off stands for some of its like as well, the more the larger it is */
-  bool soft=kd==1||kd==4||kd==5,veil=kd>5;if(!soft)L+=.5;float pm=uTh.z/c.w,sg=soft?r*.55:veil?sqrt(r*r*.25+.30):sqrt(r*r*.30+.30),ar=veil?a2.x*4e-4*pm*pm:3.1416*r*r*(1.+uGn*clamp(pow(280.*uPix.y/(800.*pm),1.4),.0,1.)*exp(-r*1.5)),k=soft?1.:1.-exp(-min(ar/(6.2832*sg*sg+2.5066*sg*L),veil?.45:9.)),al=soft?a2.x:veil?k:a2.x*k;
+  L=max(L,.05);bool soft=kd==1||kd==4||kd==5,veil=kd>5;float pm=uTh.z/c.w,sg=soft?r*.55:veil?sqrt(r*r*.25+.30):sqrt(r*r*.30+.30),ar=veil?a2.x*4e-4*pm*pm:3.1416*r*r*(1.+uGn*clamp(pow(280.*uPix.y/(800.*pm),1.4),.0,1.)*exp(-r*1.5)),k=soft?1.:1.-exp(-min(ar/(6.2832*sg*sg+2.5066*sg*L),veil?.45:9.)),al=soft?a2.x:veil?k:a2.x*k;
 #ifdef MIR
   al=1.-pow(1.-al,3.);
 #endif
@@ -92,34 +92,51 @@ void main(){int kd=int(a3.z*255.+.5);float t=uTh.x-a1.w;if(t<0.){off();return;}v
   gl_PointSize=2.*(e+L*.5)+1.;}
 //@DROPF
 flat in vec4 vC,vS;flat in vec2 vZ;flat in vec4 vD;out vec4 o;
-void main(){vec2 p=(gl_PointCoord-.5)*(2.*(1.6263/sqrt(vS.w)+vS.z)+1.);float u=dot(p,vS.xy),y=max(abs(u)-vS.z,0.),x=p.x*vS.y-p.y*vS.x;
+void main(){vec2 p=(gl_PointCoord-.5)*(2.*(1.6263/sqrt(vS.w)+vS.z)+1.);float u=dot(p,vS.xy),x=p.x*vS.y-p.y*vS.x;
 #ifndef MIR
   if(vZ.y<0.){/* a little lens: the rays bend as in a ball of water, so what stands behind is in it upside down and small, its rim takes in what lies far to the side, and the sun comes to a point */
     /* (it flies on while the sub picture lasts: how long it stands before this dot, and one of the places it has then. So the sun's point in it draws a line, not a row of dots) */
-    float R=-vZ.y,g=max(vS.z,.05),m=R*R-x*x;if(m<=0.)discard;m=sqrt(m);float a0=max(u-m,-g),a1=min(u+m,g);if(a1<=a0)discard;float t=mix(a0,a1,fract(gl_FragCoord.x*.7549+gl_FragCoord.y*.5698+uTh.x*7919.));vec2 q=(p-vS.xy*t)/R;{float w=atan(q.y,q.x);q*=1.+.11*sin(w*2.+vC.r*91.+vZ.x*7.)+.06*sin(w*3.+vC.g*77.+vZ.x*13.);}float d=dot(q,q),b=min(sqrt(d),.998),ed=smoothstep(0.,1.4/R,1.-abs(x)/R)*(a1-a0)/(2.*g),e=2.*(asin(b)-asin(b*.752));vec3 D=vD.xyz,s=(uRt*q.x-uUp*q.y)/max(b,1e-3),v=normalize(D*cos(e)-s*sin(e)),n=normalize(s*b-D*sqrt(1.-b*b)),rf=reflect(D,n);
-    float f=.02+.98*pow(1.-sqrt(1.-b*b),5.),sn=sunIn(uCam+D*vZ.x);vec3 c=seen(v,2.2)*(1.-f)+seen(rf,3.5)*f;c+=uSunCol*sn*(glint(v,.55/R,45.)+glint(rf,1.3/R,8.));c=mix(c,vC.rgb,.05+.85*min(vD.w*1.3,1.));float k=vC.a*ed;o=vec4(c*k,k);return;}
+    float R=-vZ.y,g=max(vS.z,.05),m=R*R-x*x;if(m<=0.)discard;m=sqrt(m);float a0=max(u-m,-g),a1=min(u+m,g);if(a1<=a0)discard;float ed=smoothstep(0.,1.4/R,1.-abs(x)/R)*(a1-a0)/(2.*g),lg=g/R,lo=log2(1.+lg*3.),di=fract(gl_FragCoord.x*.7549+gl_FragCoord.y*.5698+uTh.x*7919.);
+    /* what is in it is drawn out as well. One place of the way for each dot, by dice, was a row of single bright dots, and red ones where a lamp stood far behind: so one that goes by its own width is looked at in four places */
+    vec3 C=vec3(0.);int N=lg>.4?4:1;for(int i=0;i<N;i++){float t=mix(a0,a1,(float(i)+di)/float(N));vec2 q=(p-vS.xy*t)/R;{float w=atan(q.y,q.x);q*=1.+.11*sin(w*2.+vC.r*91.+vZ.x*7.)+.06*sin(w*3.+vC.g*77.+vZ.x*13.);}float d=dot(q,q),b=min(sqrt(d),.998),e=2.*(asin(b)-asin(b*.752));vec3 D=vD.xyz,s=(uRt*q.x-uUp*q.y)/max(b,1e-3),v=normalize(D*cos(e)-s*sin(e)),n=normalize(s*b-D*sqrt(1.-b*b)),rf=reflect(D,n);
+    float f=.02+.98*pow(1.-sqrt(1.-b*b),5.),sn=sunIn(uCam+D*vZ.x);vec3 c=seen(v,min(2.2+lo,6.))*(1.-f)+seen(rf,min(3.5+lo,6.))*f;c+=uSunCol*sn*(glint(v,.55/R+.25*min(lg,3.),45.)+glint(rf,1.3/R+.25*min(lg,3.),8.));C+=c/float(N);}
+    C=mix(C,vC.rgb,.05+.85*min(vD.w*1.3,1.));float k=vC.a*ed;o=vec4(C*k,k);return;}
 #endif
-  float a=vC.a*exp(-(x*x+y*y)*vS.w);if(a<.002)discard;
+  /* (the end of one streak and the beginning of the next go over into each other so that both together are as bright there as anywhere on the way: or it is a string of beads) */
+  float s=1.2032*sqrt(vS.w)*2.,h=vS.z,y=(1./(1.+exp(min((u-h)*s,60.)))-1./(1.+exp(min((u+h)*s,60.))))*(1.+.8862/(h*sqrt(vS.w))),a=min(vC.a*exp(-x*x*vS.w)*y,1.);if(a<.002)discard;
 #ifndef MIR
   if(vZ.y>0.)a*=clamp((linz(texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r)-vZ.x)/vZ.y*.5+.5,0.,1.);
 #endif
   o=vec4(vC.rgb*a,a);}
 //@SKINV
-layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;layout(location=2) in vec4 a2;out vec4 vA;out vec3 vP;out vec4 vB;
-void main(){float t=uTh.x,a=a0.w+t,q=a>0.?min(a,t):0.;vec3 P=a0.xyz+uOff+a1.xyz*q-vec3(0.,4.905*q*q,0.);vP=P;vA=vec4(a1.w,a2.x,a,a2.y);vB=vec4(a2.zw,0.,0.);gl_Position=uM*vec4(P,1.);gl_Position.z=0.;}
+layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;layout(location=2) in vec4 a2;layout(location=3) in vec4 a3;out vec4 vA;out vec3 vP;out vec2 vB;out vec4 vN;
+void main(){float t=uTh.x,a=a0.w+t,q=a>0.?min(a,t):0.;vec3 P=a0.xyz+uOff+a1.xyz*q-vec3(0.,4.905*q*q,0.);vP=P;vA=vec4(a1.w,a2.x,a,a2.y);vB=a2.zw;vN=a3;gl_Position=uM*vec4(P,1.);gl_Position.z=0.;}
 //@SKINF
-in vec4 vA;in vec3 vP;in vec4 vB;out vec4 o;uniform sampler2D uHz;
+in vec4 vA;in vec3 vP;in vec2 vB;in vec4 vN;out vec4 o;uniform sampler2D uHz;uniform vec4 uSk;
 float skh(vec2 p){p=fract(p*vec2(.1031,.1030)+.137*p.yx);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 float skn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(skh(i),skh(i+vec2(1,0)),f.x),mix(skh(i+vec2(0,1)),skh(i+vec2(1,1)),f.x),f.y);}
-void main(){float ag=vA.z;if(ag<0.||vA.w<.02)discard;bool bow=vB.y>5.;float md=bow?vB.y-10.:vB.y,e=vA.y,z=dot(vP-uCam,cross(uUp,uRt));if(z<.1||linz(texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r)<z)discard;
-  /* it is combed by the tread, thin between the ribs, and opens there first */
-  float x=vA.x+.05*sin(e*5.+vA.x*9.),a=skn(vec2(x*34.,e*2.+vA.x*3.)),b=skn(vec2(x*97.,e*5.)),c=skn(vec2(vA.x*9.+3.,e*7.)),d=skn(vec2(x*52.+e*9.,e*30.-ag*30.)),g3=skn(vec2(x*230.,e*12.)),h=a*.34+c*.24+b*.13+d*(bow?.12:.29)+(bow?.09:0.),th=.02+ag*(bow?3.6:4.6)+e*.24+.9*smoothstep(.55+.40*skn(vec2(vA.x*13.,2.)),1.02,e),k=smoothstep(th,th+.06,h);k*=1.-(bow?smoothstep(.12,.23,ag):smoothstep(.05,.15,ag))*min(vA.w*1.3,1.);if(k<.004)discard;
-  vec3 V=normalize(vP-uCam),dx=dFdx(vP),dy=dFdy(vP),n=normalize(cross(dx,dy));if(dot(n,V)>0.)n=-n;float rim=1.-smoothstep(.0,.11,h-th);n=normalize(n+(uRt*(a-.5)*2.2+uUp*(c-.5)*1.5+uRt*(b-.5)*.8+uUp*(d-.5)*1.3+uRt*(g3-.5)*.25)*(1.+rim));float fr=.02+.98*pow(1.-max(dot(n,-V),0.),5.);vec3 rf=reflect(V,n);
-  /* clear water: what stands behind it is seen through it, bent. White only where it is torn, thick or full of air */
-  vec2 nn=vec2(dot(n,uRt),dot(n,uUp));vec3 v=normalize(V-(uRt*nn.x+uUp*nn.y)*(.16+.55*rim)),bk=seen(v,1.5+rim);
-  float tk=clamp((bow?.10+.75*smoothstep(.35,.75,a*.5+d*.5)*(.35+.65*e):.20)+.40*a*a*b+.22*rim+.35*d*d*g3+.06*g3+md*.4,0.,.94),sn=sunIn(vP);vec3 W=(uSunCol*sn*(min(hgw(dot(V,uSunDir)),.8)*.35+.20*uWh)+(texture(uFLE,vec3(0.,1.,0.)).rgb*.40+texture(uFLE,vec3(0.,-1.,0.)).rgb*.26)*.9+lampIn(vP,V))*(.40+.6*(n.y*.5+.5)+.6*a*b)+near_(vP)*.14+uGlo*vB.x*1.1;W=far_(mix(W,W*uMud,md),z);
-  vec3 C=mix(bk*(.97-.25*rim),W,tk)*(1.-fr)+skyDome(normalize(vec3(rf.x,abs(rf.y)+.02,rf.z)),3.)*fr+uSunCol*sn*(glint(rf,.05+.6*length(fwidth(rf)),90.)+glint(v,.04+.6*length(fwidth(v)),100.));
-  o=vec4(C*k,k);}
+/* f threads to a metre: what goes by whole within one step is only seen as its middle */
+float thr(float n,float f){return mix(n,.5,smoothstep(.35,1.2,uSk.x*f));}
+void main(){float ag=vA.z,e=vA.y,md=vB.y,z=dot(vP-uCam,cross(uUp,uRt));if(ag<0.||vA.w<.01||z<.1)discard;bool bow=vN.w<0.;
+  /* where it touches the tyre or the water it goes over into them, without a line */
+  float so=smoothstep(0.,bow?.05:.03,linz(texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r)-z);if(so<=0.)discard;
+  /* its folds, threads and holes run with the water, and that is a hand further on from one sub picture to the next: each dot takes one place of that way, by dice, and together they draw it out */
+  float j=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uSk.y)-.5)*uSk.x,m=vA.x+(bow?0.:j),q=ag*vN.w,k,a,b,c,rim;
+  if(bow){vec2 p=vec2(vA.x,e*.12-(uSk.z+j)*.25);a=skn(p*vec2(26.,9.));b=skn(p*vec2(71.,24.)+3.);c=skn(p*vec2(11.,5.)+7.);q=e;float T=.42+.58*(c*.5+a*.3+b*.2);k=(1.-smoothstep(T*.35,T,e))*smoothstep(0.,.18,e)*.62;rim=smoothstep(T*.3,T,e);}
+  else{a=skn(vec2(m*24.,e*5.));b=thr(skn(vec2(m*67.+3.,e*14.)),67.);c=skn(vec2(m*7.+9.,e*2.6));float d=thr(skn(vec2(m*150.,e*33.)),150.),
+    /* each strand of it holds out for its own while, the crest the shortest: so the rim is fingers, and between them it is open first */
+    T=(.22+1.05*(c*.34+a*.36+b*.20+d*.10))*(1.-.62*smoothstep(.30,.95,e)),h=thr(skn(vec2(m*41.+e*6.,e*17.+5.)),41.);
+    k=(1.-smoothstep(T*.30,T,q))*smoothstep(0.,.10,q)*smoothstep(.02,.16,e)*(1.-smoothstep(.70,.95,e+.12*(a-.5)))*smoothstep(q*.95-.22,q*.95+.12,h);rim=smoothstep(T*.25,T*.9,q);}
+  vec3 V=normalize(vP-uCam),n=normalize(vN.xyz);if(dot(n,V)>0.)n=-n;float nv=abs(dot(n,V));
+  /* (seen along its own edge a net has a line where the water has none: there it fades) */
+  k*=so*min(vA.w*1.3,1.)*smoothstep(.01,.22,nv);if(k<.004)discard;
+  n=normalize(n+uRt*((a-.5)*.55+(b-.5)*.35)+uUp*((c-.5)*.40+(b-.5)*.25));nv=max(dot(n,-V),.10);float fr=.02+.60*pow(1.-nv,5.);vec3 rf=reflect(V,n);
+  /* clear where it leaves the ground, and what stands behind it is seen through it, bent; thinner and thinner, and white with air, to where it tears */
+  vec2 nn=vec2(dot(n,uRt),dot(n,uUp));vec3 v=normalize(V-(uRt*nn.x+uUp*nn.y)*.14),bk=seen(v,2.);float th=(1.-rim)*(1.-rim),
+  tk=clamp(.16+.34*rim+.45*a*b+.25*c*rim+md*.4,0.,.9),sn=sunIn(vP);vec3 W=(uSunCol*sn*(min(hgw(dot(V,uSunDir)),.8)*.35+.20*uWh)+(texture(uFLE,vec3(0.,1.,0.)).rgb*.40+texture(uFLE,vec3(0.,-1.,0.)).rgb*.26)*.9+lampIn(vP,V))*(.55+.35*(n.y*.5+.5)+.5*a*b)+near_(vP)*.14+uGlo*vB.x*1.1;W=far_(mix(W,W*uMud,md),z);
+  /* (how much each hides: the white, the shine, and the clear water by how thick it is) */
+  float cw=(1.-tk)*(1.-fr)*(.15+.75*th);vec3 C=W*tk+(1.-tk)*fr*skyDome(normalize(vec3(rf.x,abs(rf.y)+.02,rf.z)),3.5)+cw*bk*.97+uSunCol*sn*(glint(rf,.10+.6*length(fwidth(rf)),40.)+glint(v,.10+.6*length(fwidth(v)),40.));
+  o=vec4(C*k,k*min(tk+(1.-tk)*fr+cw,1.));}
 //@MLAYF
 in vec2 vT;out vec4 o;uniform sampler2D uHz;uniform float uK;void main(){vec4 c=textureLod(uHz,gl_FragCoord.xy*.5/vec2(textureSize(uHz,0)),0.);if(c.a<.004)discard;o=uK>0.?vec4(c.a>.06?uK:0.):c;}
 //@RINGV

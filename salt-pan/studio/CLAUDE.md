@@ -45,7 +45,7 @@ Watch the whole film before you send it, also as a row of small pictures (`ffmpe
 
 ## How long it takes
 
-One picture of 1920 x 804 out of 24 sub pictures, with the film's models and the true light, costs about 500 seconds of processor time (measured on a computer that was busy with other things: 502 for 24 sub pictures, 288 for 12). That is two minutes and more on four cores: 10 seconds of film at 24 pictures a second are 240 pictures, eight to ten hours. At 1280 x 576 it is about 250 to 300. Most of it goes into the truck, as you see it and once more in the mirror; then the air, and the small pictures the light is made of. `NO_MODELS=1` for trying out a shot, sub pictures 3 or fewer for a quick look (then the models are drawn five times coarser). More sub pictures: 32 is good for a truck that moves, 64 or more for a close look with a soft background. Say honest times to the owner before you begin.
+Measured on four cores without a graphics card, 1920 x 804, 16 sub pictures, the film's models and the true light, one worker: a wide shot with the truck small 35 to 45 seconds a picture; the truck driving off, with much spray against the sun, 67; from the side, filling the picture, 94; a wheel very near 108; blue mud under the lens 120 to 130. 24 sub pictures cost half as much again. Two workers get through nearly twice as much, if 16 GB are there for them alone. The 16 seconds of `first-light` are 384 pictures: a night. Most of it goes into the truck, as you see it and once more in the mirror; then the air, and the small pictures the light is made of. `NO_MODELS=1` for trying out a shot, sub pictures 3 or fewer for a quick look (then the models are drawn five times coarser). 16 sub pictures are enough for a truck that moves, 32 for a close one that stands, 64 or more for a close look with a soft background. Say honest times to the owner before you begin.
 
 ## What makes a good shot here
 
@@ -56,4 +56,7 @@ One picture of 1920 x 804 out of 24 sub pictures, with the film's models and the
 - Begin a shot at least a second into its drive, or there is no wake and no spray yet.
 - Nothing jumps on a beat. Let a movement arrive on it; put the sharpness into cuts, light and water.
 - At most three hard flashes a second.
+- Spray hides what throws it. With the sun behind it, or close to the lens, set the air thinner: `each:()=>{THROW.mist=.2;THROW.veil=.3;}`. These two numbers stay as they are until something else is written into them, so every shot of a film writes them, also the ones that want 1.
+- A wheel near the lens wants a short shutter (.35) and not too soft a lens (`soft` 2 to 3), or nothing in the picture is sharp.
+- Straight into the sun: `bright` .8, and the truck's way lined up with the sun, so that it stands dark before it.
 - The truck keeps its driver and its weight: no camera that shakes for the sake of it.

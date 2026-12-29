@@ -21,7 +21,7 @@ def apply(r,S):
     r("mx[1]=ho+(isl?16:1.2);if(F&&","mx[1]=ho+(isl?16:1.2);if(s<=4)GROUND.box(x+s/2,z+s/2,s,mn,mx);if(F&&")
     r("uPt[2]=o;S.squares=pick(frustum(toWorld(U.uVP)),[c.eye[0],c.eye[1]-ho,c.eye[2]],[t.p[0],t.p[2]],o,q.K,q.fin,12000,ho);","uPt[2]=o;GROUND.sees(true);S.squares=pick(frustum(toWorld(U.uVP)),[c.eye[0],c.eye[1]-ho,c.eye[2]],[t.p[0],t.p[2]],o,q.K,GROUND.live()?GROUND.fin:q.fin,12000,ho);GROUND.sees(false);")
     r("uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});}","uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});GROUND.give(P,P===S.P);}")
-    r("uniforms(S.P,U,texs,q.K);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw();","uniforms(S.P,U,texs,q.K);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw();GROUND.keep(R);")
+    r("uniforms(S.P,U,texs,q.K);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw();","uniforms(S.P,U,texs,q.K);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw();GROUND.stay(R);")
     r("lv,lap,pick,pics:","give:uniforms1,nums:()=>({uPl,uPw,uPq,uPf,uPi}),texts:()=>({GL,GLL}),lv,lap,pick,pics:")
     r("function draw(){gl.bindVertexArray(vao);","const uniforms1=(P,U,texs)=>uniforms(P,U,texs,34);\nfunction draw(){gl.bindVertexArray(vao);")
     # ---- the same moment, the same sky: a take asked for a new sky picture by the hour it had last asked for itself. If the clock had hung another one since (another hour chosen, a take

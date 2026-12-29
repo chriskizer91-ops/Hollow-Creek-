@@ -187,6 +187,17 @@ float fmMost=14.;
 vec3 fmSun(Surf s,float dist,float off,out float sh){sh=0.;vec3 c=vec3(0.);if(dot(uSunCol,uSunCol)>1e-6){vec3 n=s.N;if(TL){/* (its true face, and no step toward the sun but for leaves: that map is fine enough) */vec3 g=cross(gX,gY);float l=dot(g,g);if(l>1e-20)n=g*inversesqrt(l)*(dot(g,uSunDir)<0.?-1.:1.);off*=uGrp==GR_PLANT?.35:0.;}if(uGrp==GR_PLANT)off+=uSalt.w;/* (what lies on the sand stands that much nearer to the sun in the maps: see plantDraw) */
   sh=sunShadow(s.P+uSunDir*off,n,dist,gl_FragCoord.xy);if(sh>0.){c=brdfL(s,uSunDir,uSunCol*sh,uSunSoft);/* (one glint in one sub picture must not outshine all the others together) */c*=min(1.,fmMost*lum(uSunCol)*sh/max(lum(c),1e-9));}}return c;}
 vec3 fmLamps(Surf s){/* (the truck stands behind its own headlamps: only the winch and the bar reach into their light, from the side) */float k=uGrp==GR_TRUCK||uGrp==GR_TYRE?.10*smoothstep(2.42,2.62,vT.x):1.;return k>0.?dynLights(s)+headlights(s)*k:dynLights(s);}
+#if defined(DEFER) && defined(TRUESELF) && !defined(PICS)
+/* A line that leaves the rim of an edge runs past it into what lies behind: the gap between two doors, the shade over a sill. The small pictures (flWay) know the truck from outside only: a line that enters it at the
+   edge comes out of it again on the far side, into the bright sky, and as a rim is nearly a whole mirror every fold of the body was a string of light dots. But what lies right behind an edge is in the picture itself:
+   four steps along the line, and where something of the truck stands just before it, seen from the lens, it has gone in there (what stands much further before it, a bar of the rack, only hides it; and a sheet that falls away from the line, a bonnet seen along its top, is not in its way: only what rises before it is). A gap is dark; what lies further off (the pillar behind a mirror) is seen as it is */
+vec3 fmPast(vec3 P,vec3 N,vec3 R,float rough,vec3 b){if(dot(R,P-uCam)>0.){vec2 z=vec2(textureSize(uG0,0));vec4 c=uVPnj*vec4(P,1.);float t=.012;
+    for(int i=0;i<4;i++){vec3 Q=P+R*t;vec4 q=uVPnj*vec4(Q,1.);if(q.w<.02)break;vec2 d=gl_FragCoord.xy+(q.xy/q.w-c.xy/c.w)*.5*z;if(any(lessThan(d,vec2(0.)))||any(greaterThanEqual(d,z)))break;
+      vec4 g=texelFetch(uG0,ivec2(d),0);vec3 w=g.xyz-P;float in_=length(Q-uCam)-length(g.xyz-uCam);if(g.w>.5&&in_>.003+t*.05&&in_<.03+t*1.3&&dot(w,N)>.001+.2*length(w))return flSelf(g.xyz,R)*mix(.3,1.,smoothstep(.01,.25,t));t*=3.2;}}
+  return flMirror(P,N,R,rough,b);}
+#elif defined(TRUESELF)
+#define fmPast flMirror
+#endif
 /* what a shiny place sees in direction R: the sky itself where nothing stands before it, else the six small pictures; below, the floor where the line really meets it */
 vec3 fmNg=vec3(0.,1.,0.);
 vec3 fmEnv(vec3 R,vec3 P,float rough){
@@ -194,7 +205,7 @@ vec3 fmEnv(vec3 R,vec3 P,float rough){
   if(TL){vec3 b;if(R.y<-.012){float t=min((P.y-uFLg.w)/-R.y,400.);b=flFloor(P,R,rough*rough*2.+.004,textureLod(uProbe,normalize(P+R*t-uFloor.xyz+vec3(0.,1e-3,0.)),rough*uProbeLod).rgb);}else b=textureLod(uProbe,R,rough*uProbeLod).rgb;
     return uGrp==GR_PLANT?b:
 #ifdef TRUESELF
-      flMirror(P,fmNg,R,rough,b);}
+      fmPast(P,fmNg,R,rough,b);}
 #else
       flSee(P,fmNg,R,rough)>.5?b:mix(textureLod(uFLE,fmNg,0.).rgb,textureLod(uFLG,vec2(.5),20.).rgb,.5-.5*fmNg.y)*.10;}
 #endif

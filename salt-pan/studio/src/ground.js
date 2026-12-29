@@ -9,12 +9,13 @@
      how fine     goes by one number everywhere, the size of a dot of the film on the ground there: so no edge shows where one plate ends and the next begins
    The plates are made with a picture's first sub picture (and again while the wheels go on, S.again). All of it goes by the take's soil and time.
      GROUND.S.on=false    the game's sheet, for comparing;  GROUND.S.n   how many dots a plate has across (0: by the picture's height); GROUND.S.sharp how many dots of the film a dot of the ground may have (1);
+     GROUND.S.keep=false  every dot of the ground is worked out in every sub picture (KEEP in ground.glsl)
      GROUND.S.rest=false  the heights as they were heaped up, before anything has run down
      GROUND.info()        what the plates are now, how many triangles */
 const GROUND=(()=>{
 const SRC=String.raw`@@GROUND_GLSL@@`,piece=n=>{const a=SRC.indexOf('//@'+n+'\n')+n.length+4,b=SRC.indexOf('\n//@',a);return SRC.slice(a,b<0?SRC.length:b);};
 const dice=()=>piece('DICE');
-const S={on:true,n:0,tiles:16,sharp:1,fine:.52,fin:20,turns:2,err:[],made:0,ms:0};
+const S={on:true,keep:true,n:0,tiles:16,sharp:1,fine:.52,fin:20,turns:2,err:[],made:0,ms:0};
 const FULL='out vec2 vT;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vT=p;gl_Position=vec4(p*2.-1.,1.,1.);}';
 const NP=4,STEPS=2.5,EACH=[0,1,2,3],XYZ=[0,1,2],O=new Float32Array(16),M=new Float32Array(16),K=new Float32Array([0,0,1,0]),WH=new Float32Array(32),GF=new Float32Array(16),GE=new Float32Array(4);
 let none=null,worn=false,P=null,T=null,live=false,seeing=false,key='',tv=null,tb=null,nT=0,trd=null,trdR=0;
@@ -109,13 +110,13 @@ function kept(P,on){const s=R.sub,ok=on&&live&&kp&&s&&kp.s===s&&kp.i===s.i-1&&kp
   /* (each block of dots is worked out in half of the n pictures only: there it asks as many more directions of the sky that the half has asked them all, each equally often) */
   if(on&&s&&kept.on(s)&&R.U.uFL[0]>.5){const h=s.n/S.turns;KL.set(R.U.uFL);KL[1]=Math.min(16,128/h);KL[2]=Math.ceil(s.i/S.turns)%h;R.G.uni(P,'uFL',KL);}
   R.G.uni(P,'uKp',KP);R.G.uni(P,'uKpM',KM);R.G.uni(P,'uKpT',ok?GAME.car.p.map((v,i)=>v-kp.t[i]):[0,0,0]);R.G.tex(P,{uKpC:ok?kp.c:blank.k,uKpN:ok?kp.n:blank.k,uKpD:ok?kp.d:blank.d});}
-kept.on=s=>S.keep!==false&&s.n>7&&!(s.n%S.turns);
+kept.on=s=>S.keep&&s.n>7&&!(s.n%S.turns);
 /* what the sheet's painter is given (on: not in the small pictures round the truck) */
 const give=(P,on)=>{const G=R.G;/* (of the very kind the real ones are, smaller steps and all, or the card would make the whole painter, ten seconds' work, once more for these) */if(!blank.A){for(const [k,f] of [['A','rgba16f'],['B','rgba8'],['Z','r8']])blank[k]=G.texture(2,2,f,{layers:NP,mips:true});blank.k=G.texture(3,3,'rgba16f',{filter:'nearest'});blank.d=G.texture(3,3,'depth32f',{filter:'nearest'});}K[1]=on&&live?1:0;const q=R.U&&R.U.uFLi>0&&LIGHT.film?R.U.uFLi:.5;M[7]=(q-.5)*2.2;M[11]=((q*7.236+.382)%1-.5)*2.2*(q!==.5);G.uni(P,'uGdK',K);G.uni(P,'uGdO',O);G.uni(P,'uGdM',M);const t=live&&T;G.tex(P,{uGdA:t?T.A:blank.A,uGdB:t?T.B:blank.B,uGdC:t?T.C:blank.B,uGdE:t?T.E:blank.A,uGdZ:t?T.Z:blank.Z});if(P.u.uKp)kept(P,on);};
 const hook=()=>{if(!R.extra.includes(it))R.extra.push(it);};
 const info=()=>({live,t0:S.t0,near:S.near,tiles:S.lay,ms:S.ms,made:S.made,tris:SHEET.tris,squares:SHEET.squares,err:S.err});
 const now=s=>{if(!P)programs();make();tread();if(!place(s))return false;live=true;bake(R.U,s,true);return true;};
-return Object.assign(S,{S,SRC:piece,now,bake,live:()=>live,far,sees,box,give,keep,hook,info,programs,it,free,again:()=>{key='';},T:()=>T,trd:()=>trd,redo:()=>{for(const k in P)drop(P[k]);P=null;key='';}});})();
+return Object.assign(S,{S,SRC:piece,now,bake,live:()=>live,far,sees,box,give,stay:keep,hook,info,programs,it,free,again:()=>{key='';},T:()=>T,trd:()=>trd,redo:()=>{for(const k in P)drop(P[k]);P=null;key='';}});})();
 //@SET
 SET.load.push(async()=>{GROUND.hook();
   /* a moment is only gone to when the truck is complete (what is still being worked out for it goes in here, not by and by with the pictures): so it looks the same in every page and however many
