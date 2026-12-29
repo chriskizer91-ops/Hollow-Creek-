@@ -46,3 +46,16 @@ The set's shader makes the finish (paint, glass, rubber, mud, salt, water, blue 
 - the camera is not in the take: give every worker the same shot
 - a jump into the take draws some pictures before the first one that counts (`SET.at` does that); keep no picture drawn without it
 - begin a shot a second into the drive, so that the wake and the spray are there already
+
+## The light and the models together
+
+Every sub picture is a whole picture with another point of the sun's disc, other directions of the sky, another corner of a dot, another place on the lens, another moment. `R.sub.i` of `R.sub.n` says which one. What to keep to when something is added:
+
+- **LIGHT has a door for everything that stands in the way**: a hook in `R.extra` with `shadow(R,P,VP,kind,k)` (the sun's and the lamps' maps, with the light on also the close one round the truck, 1.5 mm to a dot) and `sky(R,VP,what,near)` (the 96 small depth pictures a picture is made with once, 12 mm to a dot, and 96 finer ones when the lens is close). What is not in them gives no shade.
+- In a shader made with `rutShaders()` ask `flAmb(P,N)` for the light of sky and ground, `sunShadow()` for the sun, `dynLights()` for lamps (shaded by the truck: `flLamp`), `flMirror()` for what a shiny place sees. The light of the sky may be below zero in one sub picture; only the sum of all counts, so nobody may cut it off on the way.
+- Dice: `flDice()` gives four numbers for a dot that go evenly through 0 to 1 over the sub pictures. `ign(px,uFrame+k)` with other k does not give as many different ones as it looks: only three are independent of each other.
+- What does not change within a picture is made with its first sub picture only (`if(!R.sub||!R.sub.i)`): the box of mirrors, the small depth pictures, the ground from above, the small ripples, which pieces of the models are seen at all.
+- Mud, dust and drops on what turns with a wheel are looked up at the place on the piece (`vM` in `film.glsl`), on everything else at the place on the truck. Otherwise the pattern stands still while the wheel turns.
+- A dot is taken as it is hit by the middle of the sub picture's own dot. A glint that is met by one of 24 and missed by the others makes sparks: rough where the shape is finer than a dot (`gTurn`), no whole mirror at the rim of a rough coat, no sky for a line that runs into the next lug (`outOf`).
+- Everything goes by the take and its time. No counter, no `Date`, no `Math.random`: the same moment drawn again, or in another process, has to be the same picture.
+- What there is in models, and how one is made again: `MODELS.md`. In a new container they are unpacked first (`python3 tight.py unpack`).

@@ -9,9 +9,18 @@ This is the game's Ultra level: not for playing. The real truck is really driven
 ```
 apt-get install -y libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri fonts-inter ffmpeg     # five times faster drawing, and the letters
 pip install numpy pillow
+python3 tight.py unpack                                                                 # once: the film's models (MODELS.md)
 python3 ../build/build.py --studio                                                      # out/set.html; again after every change in build/ or studio/
 ```
-Playwright with Chromium must be there. One worker takes 1.5 to 3 GB at 1920 wide, about twice that at 3840.
+Playwright with Chromium must be there. One worker takes about 6 GB at 1920 wide with the film's own models, 2 to 3 GB without them: on a computer with 16 GB two workers and nothing beside them.
+
+What makes the picture, one line each:
+
+- **MODELS** (`src/models.js`, `src/film.glsl`, `steps/t5_models.py`): the film's truck, palms, reeds and what lies on the shore, read out of `models/*.spm.gz`. `SET.film={truck:true,plants:true}` switches them, `NO_MODELS=1` or `open({models:false})` leaves them out from the start (opens faster, for trying out a shot), `MODELS.S.missing` and `MODELS.S.err` must be empty.
+- **LIGHT** (`src/light.js`, `src/light.glsl`, `steps/t4_light.py`): the sun as a disc, the light of the whole sky and of the ground with everything that stands in its way, lamps with the truck's shade. On as long as the set is open; `LIGHT.on=false` to compare. It needs sub pictures: 16 at least, and best 16, 32 or 64, then every direction of the sky is asked equally often.
+- **GROUND** (`src/ground.js`, `src/ground.glsl`, `steps/t6_ground.py`): the ground and the water near the lens really stand up: tread prints, grains, salt plates, the wave before the tyre, foam. `GROUND.S.on=false` shows the game's own sheet.
+- **THROW** (`src/throw.js`, `src/throw.glsl`, `steps/t7_throw.py`): water as real drops, skins and mist, run-off, dust, clods. `SET.film.spray=false` shows the game's own. The numbers to turn are at the head of the file.
+- **FINE** (`src/skies.js`, `src/moon.glsl`, `steps/t8_skies.py`, `sky/film/`): the film's skies at 8192 x 2048 and a moon for long lenses. `await FINE.use(false)` hangs the game's own. `python3 sky/make_film_skies.py` makes them again (50 minutes).
 
 ## From a song or an idea to a film
 
@@ -27,7 +36,7 @@ Watch the whole film before you send it, also as a row of small pictures (`ffmpe
 
 ## How long it takes
 
-One picture of 1920 x 804 out of 24 sub pictures costs about 165 seconds of processor time, 40 seconds on a quiet computer with four cores. 10 seconds of film are 300 pictures, about three and a half hours. More sub pictures: 32 is good for a truck that moves, 64 or more for a close look with a soft background. Say honest times to the owner before you begin.
+One picture of 1920 x 804 out of 24 sub pictures, with the film's models and the true light, costs about 500 seconds of processor time (measured on a computer that was busy with other things: 502 for 24 sub pictures, 288 for 12). That is two minutes and more on four cores: 10 seconds of film at 24 pictures a second are 240 pictures, eight to ten hours. At 1280 x 576 it is about 250 to 300. Most of it goes into the truck, as you see it and once more in the mirror; then the air, and the small pictures the light is made of. `NO_MODELS=1` for trying out a shot, sub pictures 3 or fewer for a quick look (then the models are drawn five times coarser). More sub pictures: 32 is good for a truck that moves, 64 or more for a close look with a soft background. Say honest times to the owner before you begin.
 
 ## What makes a good shot here
 
