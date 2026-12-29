@@ -113,5 +113,5 @@ vec2 mirAt""")
     r("  const y=wl+MLS.h0+.7;if(c.eye[1]<y)","  const y=wl+MLS.h0+(SLATE.open?.08:.7);if(c.eye[1]<y)")
     # ---- panes: a dot is either glass or what is behind it, by a fixed pattern that stays as a fine weave, and in the water's mirror, where the waves carry every sub picture to another dot, never
     # settles at all. On the set the whole pane takes its turn: in so many of the sub pictures it is there, in the others it is not
-    r("uView:mul(U.uView,Y),uRes:[w,h]});","uView:mul(U.uView,Y),uRes:[w,h],uFL:LIGHT.mirrored(U.uFL)});")
+    r("uView:mul(U.uView,Y),uRes:[w,h]});","uView:mul(U.uView,Y),uRes:[w,h],uFL:LIGHT.mirrored(U.uFL),uFLk:0});")
     r("    if(ign(gl_FragCoord.xy,uFrame)>op*(1.-uSeeX))discard;em=0.;}","    if((uFL.x>.5&&uFL.w<.5?uFLi:ign(gl_FragCoord.xy,uFrame))>op*(1.-uSeeX))discard;em=0.;}")

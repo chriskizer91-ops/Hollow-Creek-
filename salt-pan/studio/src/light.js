@@ -65,7 +65,7 @@ let was=null,sun=null,grain=0,seen=0;const NO2=[0,0],uFLx=[0,0];const P0=[.6,.53
 function begin(r,s){const U=r.U,E=s.env,q=r.sub,yes=S.on&&SET.on&&!showActive()&&!!GAME.car;if(!small)nothing();
   if(yes!==S.film||!S.T){S.film=yes;if(yes){make();was=TRAIL.up;TRAIL.up=0;/* (the lamps that stand in for the blue mud's light are off: it shines by itself) */}else{if(was!==null)TRAIL.up=was;was=null;free();}S.again();hang();}
   if(SET.on){gone+=s.dt||0;if(SET.eye!==null)E.expoRange=[+SET.eye,+SET.eye];}
-  uFL.fill(0);U.uFL=uFL;U.uFLm=uFLm;U.uFLs=+yes;U.uFLx=NO2;if(!yes)return;
+  uFL.fill(0);U.uFL=uFL;U.uFLk=q&&q.n>3?q.open:0;U.uFLm=uFLm;U.uFLs=+yes;U.uFLx=NO2;if(!yes)return;
   /* (what is white for the eye as it was a picture ago) */if(!q||!q.i)seen=S.eye();const wh=1/(.6*Math.max(seen,1e-5));uFLx[0]=wh;uFLx[1]=wh*S.glint;if(S.glint>1.5)U.uFLx=uFLx;
   const n=q?q.n:1,i=q?q.i:0;/* (each of the 64 directions equally often, and at least twice, in a picture: 16 sub pictures ask 8 each, 24 a third of 16, 32 ask 4, 64 ask 2, 128 one) */let m=Math.min(16,Math.max(128,64*Math.ceil(n/64))/n);if(S.ask)m=S.ask;uFL[0]=1;uFL[1]=n<4?S.quick?8:16:m;uFL[2]=i;if(!i)grain=APP.t*7.31%1*.4;uFL[3]=n<4?1:grain;/* (1: a picture nearly by itself. Below a half: the number its grain is thrown with, the same for all of a picture's) */S.n.ask=m;
   U.uFLi=((i*odd(n))%n+.5)/n;s.occ=[];U.uFLd=DIR;U.uFLl=LUM;U.uFLp=S.paint||P0;

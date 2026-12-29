@@ -249,6 +249,11 @@ void main(){
 #else
   bool back=!gl_FrontFacing;if(back)N=-N;
 #endif
+  /* where it was a moment before: rigid pieces by their own way, what stretches in the truck with the truck, plants with the lens */
+  vec4 cu=uVPnj*vec4(vP,1.),pr=uPrevVP*(uMove==0?PREV(vec4(vL,1.)):uMove==1?uPrevT*vec4(vT,1.):vec4(vP,1.));vec2 way=(cu.xy/cu.w-pr.xy/pr.w)*.5;
+#ifdef TRUELIGHT
+  if(uFLk>0.&&uFL.w<.5&&uGrp!=GR_PLANT)flMore=exp2(clamp(ceil(log2(max(length(way*uRes)*uFLk*64./uFL.y,1.))),0.,4.));
+#endif
   vec3 Ng=N;mat3 Mr=uMr;
   vec3 dx=gX,dy=gY;float fp=max(length(dx),length(dy)),fq=.5*(length(dx)+length(dy));   /* metres to a dot */
   vec3 nT=mat3(uTrk)*N,nL=N*Mr,nO=back?-nT:nT,nD=nO+uDice;   /* nO: the side the sheet itself faces, whichever is seen. how it faces in the truck, in its own part. nD: what is laid on from three sides (mud, dust, drops) goes over from one to the next in some of the sub pictures sooner, in some later: no seam */
@@ -382,7 +387,5 @@ void main(){
   /* the land's own haze */
   if(dist>160.){float far=dist-160.,A=1.-exp(-uFogDen*exp(-max(vP.y,0.)*uFogFall)*far);A=max(A,smoothstep(uDrawFar*.72,uDrawFar*.98,dist));col=mix(col,fogFar(-V,dist),A);}
   if(any(equal(floatBitsToUint(col)&uvec3(0x7f800000u),uvec3(0x7f800000u))))col=vec3(0.);
-  /* where it was a moment before: rigid pieces by their own way, what stretches in the truck with the truck, plants with the lens */
-  vec4 cu=uVPnj*vec4(vP,1.),pr=uPrevVP*(uMove==0?PREV(vec4(vL,1.)):uMove==1?uPrevT*vec4(vT,1.):vec4(vP,1.));
-  oCol=vec4(min(col,vec3(6e4)),clamp(cu.w,0.,59000.));oNrm=vec4(octEnc(N),s.rough,0.);oVel=(cu.xy/cu.w-pr.xy/pr.w)*.5;
+  oCol=vec4(min(col,vec3(6e4)),clamp(cu.w,0.,59000.));oNrm=vec4(octEnc(N),s.rough,0.);oVel=way;
 }

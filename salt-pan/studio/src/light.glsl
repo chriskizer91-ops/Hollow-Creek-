@@ -1,6 +1,10 @@
 //@SUN
 /* ---- the film set's true light (studio/src/light.js). uFL: is it on, how many directions of the sky a dot asks in one sub picture, which ones, is this a picture on its own ---- */
 uniform vec4 uFL;uniform float uFLi;/* a number that goes through 0 to 1 in even steps in a picture's sub pictures, in a mixed order, and the same in every picture */
+uniform float uFLk;/* how much of the way since the sub picture before belongs to this one; 0: a picture that does not ask */
+/* so many times as many directions are asked as elsewhere. One sub picture's light is only a share of the truth and may be below nothing; all of them together are right, if they fall on one another. On what runs past the
+   lens they do not, each lies somewhere else in the picture: a door gap was a row of blue lines (the sky's own pink, less than nothing of it). So what runs is asked for the whole sky at once: film.glsl sets this by its speed */
+float flMore=1.;
 /* the close shadow map of this sub picture's point of the sun's disc: laid tightly round the truck (or what the lens is close to), and everything that stands between it and the sun is in it */
 uniform mat4 uFLn;uniform vec4 uFLt;/* a dot of it in metres, how wide it is smoothed, how much nearer to the sun a place is taken */uniform highp sampler2DShadow uFLN;
 float flSun(vec3 P,vec3 N,float rot){vec4 q=uFLn*vec4(P+N*uFLt.w,1.);vec3 p=q.xyz*.5+.5;if(any(lessThan(p.xy,vec2(.002)))||any(greaterThan(p.xy,vec2(.998))))return -1.;
@@ -49,13 +53,13 @@ vec3 flSkyN(vec3 P,vec3 N,out vec3 open,float m){open=texture(uFLE,N).rgb;vec3 q
     lost+=uFLl[k]*(1.-l)*c;}
   /* (one sub picture alone may come out below nothing: only all of them together are the light. So nobody may cut it off on its way there) */
   vec3 r=open-lost*(64./m);return uFL.w>.5?max(r,open*.03):r;}
-vec3 flSky(vec3 P,vec3 N,out vec3 open){return flSkyN(P,N,open,uFL.y);}
+vec3 flSky(vec3 P,vec3 N,out vec3 open){return flSkyN(P,N,open,min(uFL.y*flMore,64.));}
 /* the ground's light as it is seen from P in the direction D (downwards), taken over a cone: from the picture of the ground round the truck (uFLG), with the truck's own shadow on it */
 vec3 flFloor(vec3 P,vec3 D,float cone,vec3 far){float t=max(P.y-uFLg.w,.01)/max(-D.y,.015);vec2 u=(P.xz+D.xz*t-uFLg.xy)*uFLg.z+.5;float e=max(abs(u.x-.5),abs(u.y-.5));if(e>.5)return far;
   return mix(textureLod(uFLG,u,log2(max(cone*t*uFLg.z*float(textureSize(uFLG,0).x),1.))).rgb,far,smoothstep(.40,.5,e));}
 /* what comes from below on a place turned to N. (Every direction is asked twice as often as one of the sky: a lit patch before the headlamps or a blue rut is a small, strong lamp) */
 vec3 flGround(vec3 P,vec3 N){float f=.5-.5*N.y;if(f<.012)return vec3(0.);vec3 g0=textureLod(uFLG,vec2(.5),20.).rgb,s=g0*f,qa=(uFLw*vec4(P,1.)).xyz-uFLa.xyz;if(dot(qa,qa)>uFLa.w*uFLa.w*1.6)return s;bool fine=uFLf>.5&&uFLf<1.5;vec3 pc=qa+uFLa.xyz;if(fine){vec3 q=pc-uFLc.xyz;fine=dot(q,q)<uFLc.w*uFLc.w*2.;}
-  vec4 h=flDice();float m=max(uFL.y,1.);ivec2 b=flSet(m,32,h.w);vec3 a=vec3(0.);
+  vec4 h=flDice();float m=min(max(uFL.y,1.)*flMore,32.);ivec2 b=flSet(m,32,h.w);vec3 a=vec3(0.);
   for(int j=0;j<b.y;j++){int k=64+((b.x+j)&31);vec4 D=uFLd[k];float c=dot(N,D.xyz)*D.w;if(c<=0.)continue;vec2 g=fract(h.zx+vec2(.7548777,.5698403)*float(j));vec3 e=flSide(D.xyz,g)*1.35,G=flFloor(P,D.xyz,.5,g0);/* (taken as broad as the cone is, straight along its middle: beside a small bright spot, a rut that glows, a torch, a throw to the side meets it or misses it, and that is grain) */
     if(flFree(uFLA,uFLa,vec2(16.,12.),k,D.xyz,qa+N*.022,e,.8)<.5||fine&&flFine(k,D.xyz,pc,N,e)<.5)G*=FL_TRUCK*1.4;a+=(G-g0)*c;}
   s+=a*(32./m);return uFL.w>.5?max(s,vec3(0.)):s;}
