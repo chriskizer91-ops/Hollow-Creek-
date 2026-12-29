@@ -115,5 +115,3 @@ vec2 mirAt""")
     # settles at all. On the set the whole pane takes its turn: in so many of the sub pictures it is there, in the others it is not
     r("uView:mul(U.uView,Y),uRes:[w,h]});","uView:mul(U.uView,Y),uRes:[w,h],uFL:LIGHT.mirrored(U.uFL)});")
     r("    if(ign(gl_FragCoord.xy,uFrame)>op*(1.-uSeeX))discard;em=0.;}","    if((uFL.x>.5&&uFL.w<.5?uFLi:ign(gl_FragCoord.xy,uFrame))>op*(1.-uSeeX))discard;em=0.;}")
-    # a worker that begins in the middle of a shot draws twenty pictures for the eye alone: the light's small pictures need not be made anew for each of them
-    r("if(j<n-draw)S.view();else warm(dt,dt);","if(j<n-draw)S.view();else{LIGHT.quick=true;try{warm(dt,dt);}finally{LIGHT.quick=false;}}")

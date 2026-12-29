@@ -7,6 +7,8 @@ def apply(r,S):
     # the picture is taken by the set's camera, and only when the set says so
     r("function hcView(){\n","function hcView(){\n  if(SET.on)return SET.view();\n")
     r("function hcRefresh(dt){\n","function hcRefresh(dt){\n  if(SET.on)return;\n")
+    # the light on the truck from below is worked out in the steps of the drive (src/takes.js)
+    r("TRAIL.under(t,Math.min(.1,LAND.dt||1/60))","TRAIL.under(t,TAKES.film?0:Math.min(.1,LAND.dt||1/60))")
     # a film has its own size, whatever the window's
     r("VH=Math.max(2,Math.round(innerHeight*DPR));cv.width=VW;","VH=Math.max(2,Math.round(innerHeight*DPR));if(PIC.out)[VW,VH]=PIC.out;cv.width=VW;")
     r("#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}","#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}\n#gl.film{object-fit:contain;background:#000}\nbody.film>*:not(#gl):not(#stage){visibility:hidden!important}")

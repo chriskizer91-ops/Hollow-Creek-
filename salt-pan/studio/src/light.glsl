@@ -37,33 +37,35 @@ vec4 flDice(){vec2 p=floor(FLPX)+floor(uFL.w*1999.);return vec4(fract(ign(FLPX,u
 /* light that gets in although something is in the way: thrown back by the truck itself, coming through leaves */
 const vec3 FL_TRUCK=vec3(.075,.072,.068),FL_LEAF=vec3(.19,.22,.11);
 /* the sky's light on a place at P turned to N, as a white face there would send it on. open: the same with nothing in the way. d: how many directions */
-vec3 flSkyN(vec3 P,vec3 N,out vec3 open,int m){open=texture(uFLE,N).rgb;vec3 qa=(uFLw*vec4(P,1.)).xyz-uFLa.xyz,qb=P-uFLb.xyz;float la=dot(qa,qa),lb=dot(qb,qb),ka=1.-smoothstep(10.,17.,la/(uFLa.w*uFLa.w)),kb=uFLb.w>0.?1.-smoothstep(.64,1.,lb/(uFLb.w*uFLb.w)):0.;
+/* (m need not be a whole number: 24 sub pictures ask 5 and a third each, now 5, now 6) */
+ivec2 flSet(float m,int all,float w){if(uFL.w>.5){int k=int(m);return ivec2(int(w*float(all)/m)*k,k);}int b=int(uFL.z*m+.004);return ivec2(b,int((uFL.z+1.)*m+.004)-b);}
+vec3 flSkyN(vec3 P,vec3 N,out vec3 open,float m){open=texture(uFLE,N).rgb;vec3 qa=(uFLw*vec4(P,1.)).xyz-uFLa.xyz,qb=P-uFLb.xyz;float la=dot(qa,qa),lb=dot(qb,qb),ka=1.-smoothstep(10.,17.,la/(uFLa.w*uFLa.w)),kb=uFLb.w>0.?1.-smoothstep(.64,1.,lb/(uFLb.w*uFLb.w)):0.;
   bool fine=uFLf>.5;vec3 pc=vec3(0.);if(fine){pc=uFLf>1.5?P:(uFLw*vec4(P,1.)).xyz;vec3 q=pc-uFLc.xyz;fine=dot(q,q)<uFLc.w*uFLc.w*2.;}
-  if(ka<=0.&&kb<=0.&&!fine)return open;vec4 h=flDice();int b=int(uFL.z)*m+(uFL.w>.5?int(h.w*64./float(m))*m:0);vec3 lost=vec3(0.);
-  for(int j=0;j<m;j++){int k=(b+j)&63;vec4 D=uFLd[k];float c=dot(N,D.xyz)*D.w;if(c<=0.)continue;vec2 g=fract(h.xy+vec2(.7548777,.5698403)*float(j));vec3 e=flSide(D.xyz,g),l=vec3(1.);
+  if(ka<=0.&&kb<=0.&&!fine)return open;vec4 h=flDice();ivec2 b=flSet(m,64,h.w);vec3 lost=vec3(0.);
+  for(int j=0;j<b.y;j++){int k=(b.x+j)&63;vec4 D=uFLd[k];float c=dot(N,D.xyz)*D.w;if(c<=0.)continue;vec2 g=fract(h.xy+vec2(.7548777,.5698403)*float(j));vec3 e=flSide(D.xyz,g),l=vec3(1.);
     if(ka>0.&&flFree(uFLA,uFLa,vec2(16.,12.),k,D.xyz,qa+N*.022,e,1.)<.5)l=mix(vec3(1.),FL_TRUCK,ka);
     else if(fine&&flFine(k,D.xyz,pc,N,e)<.5)l=uFLf>1.5?FL_LEAF:FL_TRUCK;
     else if(kb>0.&&flFree(uFLB,uFLb,vec2(8.),k,D.xyz,qb+N*.07,e,4.)<.5)l=mix(vec3(1.),FL_LEAF,kb);
     lost+=uFLl[k]*(1.-l)*c;}
   /* (one sub picture alone may come out below nothing: only all of them together are the light. So nobody may cut it off on its way there) */
-  vec3 r=open-lost*(64./float(m));return uFL.w>.5?max(r,open*.03):r;}
-vec3 flSky(vec3 P,vec3 N,out vec3 open){return flSkyN(P,N,open,int(uFL.y));}
+  vec3 r=open-lost*(64./m);return uFL.w>.5?max(r,open*.03):r;}
+vec3 flSky(vec3 P,vec3 N,out vec3 open){return flSkyN(P,N,open,uFL.y);}
 /* the ground's light as it is seen from P in the direction D (downwards), taken over a cone: from the picture of the ground round the truck (uFLG), with the truck's own shadow on it */
 vec3 flFloor(vec3 P,vec3 D,float cone,vec3 far){float t=max(P.y-uFLg.w,.01)/max(-D.y,.015);vec2 u=(P.xz+D.xz*t-uFLg.xy)*uFLg.z+.5;float e=max(abs(u.x-.5),abs(u.y-.5));if(e>.5)return far;
   return mix(textureLod(uFLG,u,log2(max(cone*t*uFLg.z*float(textureSize(uFLG,0).x),1.))).rgb,far,smoothstep(.40,.5,e));}
 /* what comes from below on a place turned to N. (Every direction is asked twice as often as one of the sky: a lit patch before the headlamps or a blue rut is a small, strong lamp) */
 vec3 flGround(vec3 P,vec3 N){float f=.5-.5*N.y;if(f<.012)return vec3(0.);vec3 g0=textureLod(uFLG,vec2(.5),20.).rgb,s=g0*f,qa=(uFLw*vec4(P,1.)).xyz-uFLa.xyz;if(dot(qa,qa)>uFLa.w*uFLa.w*1.6)return s;bool fine=uFLf>.5&&uFLf<1.5;vec3 pc=qa+uFLa.xyz;if(fine){vec3 q=pc-uFLc.xyz;fine=dot(q,q)<uFLc.w*uFLc.w*2.;}
-  vec4 h=flDice();int m=max(int(uFL.y),1),b=int(uFL.z)*m+(uFL.w>.5?int(h.w*32./float(m))*m:0);vec3 a=vec3(0.);
-  for(int j=0;j<m;j++){int k=64+((b+j)&31);vec4 D=uFLd[k];float c=dot(N,D.xyz)*D.w;if(c<=0.)continue;vec2 g=fract(h.zx+vec2(.7548777,.5698403)*float(j));vec3 e=flSide(D.xyz,g)*1.35,G=flFloor(P,D.xyz,.5,g0);/* (taken as broad as the cone is, straight along its middle: beside a small bright spot, a rut that glows, a torch, a throw to the side meets it or misses it, and that is grain) */
+  vec4 h=flDice();float m=max(uFL.y,1.);ivec2 b=flSet(m,32,h.w);vec3 a=vec3(0.);
+  for(int j=0;j<b.y;j++){int k=64+((b.x+j)&31);vec4 D=uFLd[k];float c=dot(N,D.xyz)*D.w;if(c<=0.)continue;vec2 g=fract(h.zx+vec2(.7548777,.5698403)*float(j));vec3 e=flSide(D.xyz,g)*1.35,G=flFloor(P,D.xyz,.5,g0);/* (taken as broad as the cone is, straight along its middle: beside a small bright spot, a rut that glows, a torch, a throw to the side meets it or misses it, and that is grain) */
     if(flFree(uFLA,uFLa,vec2(16.,12.),k,D.xyz,qa+N*.022,e,.8)<.5||fine&&flFine(k,D.xyz,pc,N,e)<.5)G*=FL_TRUCK*1.4;a+=(G-g0)*c;}
-  s+=a*(32./float(m));return uFL.w>.5?max(s,vec3(0.)):s;}
+  s+=a*(32./m);return uFL.w>.5?max(s,vec3(0.)):s;}
 /* 0 near by, 1 where nobody has asked what is in the way: there the painted shade stays */
 float flFar(vec3 P){if(uFL.x<.5)return 1.;vec3 q=P-uFLb.xyz;return uFLb.w>0.?smoothstep(.64,1.,dot(q,q)/(uFLb.w*uFLb.w)):1.;}
 /* both */
 vec3 flAmb(vec3 P,vec3 N){vec3 o;return flSky(P,N,o)*uFLm.x+flGround(P,N);}
 /* how much of the sky's light is left on the ground */
-vec3 flOpenN(vec3 P,vec3 N,int m){if(uFL.x<.5)return vec3(1.);vec3 o,s=flSkyN(P,N,o,m);return s/max(o,vec3(1e-7));}
-vec3 flOpen(vec3 P,vec3 N){return flOpenN(P,N,int(uFL.y));}
+vec3 flOpenN(vec3 P,vec3 N,float m){if(uFL.x<.5)return vec3(1.);vec3 o,s=flSkyN(P,N,o,m);return s/max(o,vec3(1e-7));}
+vec3 flOpen(vec3 P,vec3 N){return flOpenN(P,N,uFL.y);}
 /* is the truck itself in the way of a mirrored line R that leaves P (N: the face it leaves), and how far away: 0 free. The small picture whose own line is nearest to that one is gone through along
    the line itself, in steps that grow; a thing counts as so thick as the next step is wide, and a hand more. (Moved about by a dot of the small pictures, or their steps would show) */
 uniform highp usampler2D uFLI;

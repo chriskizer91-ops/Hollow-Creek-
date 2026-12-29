@@ -96,8 +96,8 @@ function lay(e){const F=FLATS;if(e.whole){for(const k of ONE)MLS[k].set(e[k]);F.
 function land(h){let b=h;while(!G[b-1].whole)b--;if(edge<b||edge>h){lay(G[b-1]);edge=b;}for(;edge<h;edge++)lay(G[edge]);}
 
 /* ---------- the copies ---------- */
-function copy(cut){const s={i:S.n,cut:!!cut,g:G.length,seed,wd:ML_WD,dc:ML_DICE,tr:TRF_SEED,L:web(),sq:soil(),tl:TRAIL.keep(),sp:SPRAY.keep().n};return s;}
-function put(s){between(null);pv=null;land(s.g);weave(s.L);ML_WD=s.wd;ML_DICE=s.dc;TRF_SEED=s.tr;seed=s.seed;unsoil(s.sq);allGround(true);TRAIL.keep(s.tl);SPRAY.keep(s.sp);
+function copy(cut){const s={i:S.n,cut:!!cut,g:G.length,seed,wd:ML_WD,dc:ML_DICE,tr:TRF_SEED,L:web(),sq:soil(),tl:TRAIL.keep(),sp:SPRAY.keep().n,rd:REEDS.list?pack(REEDS.st):null};return s;}
+function put(s){between(null);pv=null;land(s.g);weave(s.L);ML_WD=s.wd;ML_DICE=s.dc;TRF_SEED=s.tr;seed=s.seed;unsoil(s.sq);allGround(true);TRAIL.keep(s.tl);SPRAY.keep(s.sp);if(s.rd){unpack(s.rd,REEDS.st);for(const b of REEDS.belts)b.awake=1;}
   if(MLS.bq)MLS.bq.clear();MLRP.u0=0;MLRP.u1=MLRP.n-1;MLRP.dirty=true;HCstream.dirty=HCplume.dirty=true;GAME.busy=false;S.at=s.i;clock=APP.t;}
 /* the soil round the truck to the graphics card: what has changed, or all of it */
 function send(all){const c=mlUploadCap;mlUploadCap=1e9;if(all){MLBC.clear();hcSlots.fill(-1);MLS.up.clear();const [ci,cj]=MLS.wc,H=MLS.NW/MLS.T/2,n=MLS.NT;for(let j=Math.max(0,cj-H);j<Math.min(n,cj+H);j++)for(let i=Math.max(0,ci-H);i<Math.min(n,ci+H);i++)MLS.up.add(j*n+i);}mlUpload();mlUploadCap=c;}
@@ -106,15 +106,16 @@ function send(all){const c=mlUploadCap;mlUploadCap=1e9;if(all){MLBC.clear();hcSl
 function go(hand,uploads){const t=GAME.car,W=t.wheels;reach();ground(4);
   if(!pv||pv.w.length!==W.length*2)pv={p:[0,0,0],q:[0,0,0,1],s:0,w:new Array(W.length*2).fill(0)};for(let k=0;k<3;k++)pv.p[k]=t.p[k];for(let k=0;k<4;k++)pv.q[k]=t.q[k];pv.s=t.steer;W.forEach((w,i)=>{pv.w[i*2]=w.ang;pv.w[i*2+1]=w.len;});
   const was=TEST_IN;TEST_IN=hand;dice=seed;mlUploadCap=uploads;GAME.busy=false;for(const k in ML_COATS)ML_COATS[k].time=clock;APP.t=clock+H1;
-  try{step(H1);TRUCKS.step(GAME.car);if(typeof FLARES!=='undefined')FLARES.fell();}finally{TEST_IN=was;seed=dice;mlUploadCap=cap;clock=APP.t;}
+  try{step(H1);TRUCKS.step(GAME.car);TRAIL.under(GAME.car,H1);/* (its light from below: in the game by the picture) */if(typeof FLARES!=='undefined')FLARES.fell();}finally{TEST_IN=was;seed=dice;mlUploadCap=cap;clock=APP.t;}
   ground(4);}
 /* the numbers of the truck that only change in a step: if they have changed between two steps, somebody has moved it */
 function touched(keep){const t=GAME.car,P=t.pt,O=MLR.other,v=[t.p[0],t.p[1],t.p[2],t.q[0],t.q[1],t.q[2],t.q[3],t.v[0],t.v[1],t.v[2],t.w[0],t.w[1],t.w[2],P.st,P.gear,P.lo,P.maxG,P.auto,t.aid,t.locked,t.low,t.mlAir,MLS.terra,MLS.ntile,CRUISE.on,FLATS.n,O,O?O.p[0]:0,O?O.p[2]:0,MLR.winch,MLR.strap,MLR.pull];
   if(keep){sig=v;return false;}for(let i=0;i<v.length;i++)if(v[i]!==sig[i])return true;return false;}
 
 /* ---------- driving a take ---------- */
+/* (the reeds stand upright at its beginning, here and in every page the file goes to: how far they are bent is not in the file) */
 /* start(): from here on the drive is written down. false if it can't be (a race, the menu, a flight) */
-S.start=()=>{if(S.on||S.film||GAME.state!=='drive'||!GAME.car||GAME.car.rt||!MLS.ready||RACE.on||CHAL.run&&CHAL.run.phase!=='done')return false;S.drop();
+S.start=()=>{if(S.on||S.film||GAME.state!=='drive'||!GAME.car||GAME.car.rt||!MLS.ready||RACE.on||CHAL.run&&CHAL.run.phase!=='done')return false;S.drop();if(REEDS.list)REEDS.st.fill(0);
   T={car:GAME.car,level:GFX.level,cb:new Map(),old:new Set(),sq:new Map(),first:new Map(),at:[],gr:new Map(),last:new WeakMap(),keys:new Map(),ins:[],xy:new Float64Array((MAX+1)*3),hr:new Float64Array(MAX+1),li:new Uint8Array(MAX+1),fl:new Float32Array((MAX+1)*2)};
   for(const t of MLS.tiles)if(t)T.old.add(t);for(const t of MLS.act.keys())keep(t);for(const q of MLS.fill||[])if(MLS.tiles[q])keep(MLS.tiles[q]);GAME.acc=DT*.5;acc=0;late.length=0;seed=(Date.now()^0x5a17)|0;S.why='';hands(true);S.on=true;allGround(false);reach();whole(0);mark(0);clock=APP.t;K.push(copy());touched(true);return true;};
 /* stop(): the end of the take. The drive goes on as before */

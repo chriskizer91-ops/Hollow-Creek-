@@ -5,6 +5,7 @@
                            its light, its shadows and its glints, not the disc in the sky. OPTIC.pair(k) has two numbers for it.
      OPTIC.shoot(n,pose)   one finished picture made of n. pose(x) is called n times, x going through the time the shutter is open (0 to 1); it puts the world where it was
                            then and calls render once. Only the last of them comes to the screen, with all the light in it.
+                           shoot(n,pose,at,only): at: the moment (seconds) all its dice are thrown with, the same for the same picture whatever was drawn before it; only: just these of the n, and nothing comes to the screen
    How soft: in dots of a picture 1920 wide. As with a real lens the background is softer when the truck is near and the lens is long.
    Everything in the picture is sorted three ways first, what is sharp, what is behind and what is in front, and only then smeared, each for itself: so nothing of the sharp
    truck runs out into the soft background, or the other way round. What the water mirrors is as far away as the way there and back (sheet.glsl says how far that is). */
@@ -133,7 +134,7 @@ function lens(U){const G=R.G,s=S.sub,n=s?s.n:1,soft=S.soft>0,W=R.W,H=R.H;if(n===
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   if(soft){const B=R.camBasis,h=Math.tan(R.fov/2),w=h*W/H;run(P.sort,to,Object.assign({uNear:R.near,uFar:R.far,uW:1/n,uEdge:n===1?1:0,uLens:focus(),uDeep:S.f+Math.min(1.4,S.f*.16),uFw:B.f,uRt:B.r.map(v=>v*w),uUp:B.up.map(v=>v*h)},wake()),{uSrc:R.mbT,uBits:T.bits,uNrm:R.nT,uCol:R.cT,uDepth:R.dT,...E});}
   else run(P.add,to,{uW:1/n},{uSrc:R.mbT,...E});
-  gl.disable(gl.BLEND);/* (waits until this one is painted, or hundreds would queue up) */if(s&&s.more){gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,DOT);return;}
+  gl.disable(gl.BLEND);/* (waits until this one is painted, or hundreds would queue up) */if(s&&s.more){if(!(LIGHT.wait&&LIGHT.film))gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,DOT);return;}
   /* (the last pass of all reads the one, the glow and the eye the other) */const out=n>1?T.fL||(T.fL=G.target([R.mbT,T.V])):R.mbFB;if(n>1)R.po.finTex.uSrc=T.V;if(!soft){run(P.sum,out,null,{uS:T.S,uL:T.L,uM:T.M,...E});return;}
   const w=Math.max(8,W>>1),h=Math.max(8,H>>1),px=[1/w,1/h],mip={mips:true};need('hF',w,h,0,mip);need('hN',w,h,0,mip);need('hZ',w,h,0,mip);need('hC',w,h,'rg16f');need('hE',w,h,0,{filter:'nearest'});
   need('hM',w,h,0,mip);run(P.all,fb('fM','hM'),null,{uS:T.S,uF:T.F,uN:T.N});gl.bindTexture(gl.TEXTURE_2D,T.hM.t);gl.generateMipmap(gl.TEXTURE_2D);
@@ -164,11 +165,11 @@ const turns=(n,off)=>{let m=Math.max(1,Math.round(n*.618));const gcd=(a,b)=>b?gc
 /* for whatever else is to be a little different in each of the n (where on the sun's disc the light comes from, say): two numbers 0 to 1. Over the n of them they fill a square evenly,
    for every k in another order, so that no two things go together. One picture alone has the middle */
 function pair(k){const s=S.sub;if(!s)return [.5,.5];const L=s.order[k]||(s.order[k]=(()=>{const a=Array.from({length:s.n},(_,i)=>i);let q=(k+1)*7919%2147483647;for(let i=s.n-1;i>0;i--){q=q*48271%2147483647;const j=q%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;})()),j=L[s.i];return [(.5+j*.7548776662466927)%1,(.5+j*.5698402909980532)%1];}
-function shoot(n,pose){n=Math.max(1,Math.round(n)||1);programs();const Q=R.Q,was={on,frame:R.frameN,pe:Q.probeEvery,pp:R.probePass},C=corners(n),N=turns(n,APP.t*37.7%1),fin=R.P.final,s={n,i:0,dt:0,cut:false,more:n>1,grain:0,copy:P.same,jit:C[0],shutter:n>1?0:.5,open:1,turn:0,order:{}};let sides=6;
+function shoot(n,pose,at=APP.t,only=null){n=Math.max(1,Math.round(n)||1);programs();const Q=R.Q,was={on,frame:R.frameN,pe:Q.probeEvery,pp:R.probePass},C=corners(n),N=turns(n,at*37.7%1),fin=R.P.final,s={n,i:0,dt:0,cut:false,more:n>1||!!only,grain:0,copy:P.same,jit:C[0],shutter:n>1?0:.5,open:1,turn:0,order:{}};let sides=6;
   /* (all of it goes by the time of the picture and none of it by a counter: the same picture twice is the same to the last bit) */
-  const f0=2*(Math.floor(APP.t*1000)%5e5)+2;R.prevVP=R.prevVP&&R.prevVP.slice();S.sub=R.sub=s;R.P.final=P.final;hook(true);
+  const f0=2*(Math.floor(at*1000+.5)%5e5)+2;R.prevVP=R.prevVP&&R.prevVP.slice();S.sub=R.sub=s;R.P.final=P.final;hook(true);
   /* the box of mirrors round the truck: all six sides with the first of the n */Q.probeEvery=1;R.probePass=function(q){for(;sides>0;sides--)was.pp.call(this,q);};R.probeFace=0;
-  try{for(let i=0;i<n;i++){s.i=i;s.more=i<n-1;s.jit=C[i];s.turn=N[i];/* (the same as one whole number below 0: ign() in the shaders) */s.grain=Math.round(N[i]*1048576)%1048576*64-1073741824;/* since the last of the picture before more time has gone by than between two of this one */s.open=i?1:1/(n+1);
+  try{for(let i=0;i<n;i++){if(only&&!only.includes(i))continue;s.i=i;s.more=i<n-1||!!only;s.jit=C[i];s.turn=N[i];/* (the same as one whole number below 0: ign() in the shaders) */s.grain=Math.round(N[i]*1048576)%1048576*64-1073741824;/* since the last of the picture before more time has gone by than between two of this one */s.open=i?1:1/(n+1);
       /* (and all the shadows with every one) */R.frameN=f0+i;R.shadowAll=true;pose((i+.5)/n);}}
   finally{S.sub=R.sub=undefined;R.P.final=fin;R.po.finTex.uSrc=R.mbT;Q.probeEvery=was.pe;R.probePass=was.pp;R.frameN=was.frame+1;R.prevVP=R.prevVP&&R.prevVP.slice();R.resetTAA=true;hook(was.on);}}
 return Object.assign(S,{set,shoot,free,pair,T});

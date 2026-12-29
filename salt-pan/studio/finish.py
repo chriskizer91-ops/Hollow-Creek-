@@ -1,11 +1,12 @@
 """Pictures (+ song) -> film.   python3 finish.py <out folder> [song.mp3] [--phone] [--part 0:20]      (from lantern-engine's drive/finish.py)
 Reads show.json (written by make.js from the film's own F.show): title{text,a,b,out}, credit{text,a,b}, lines[], silences[[a,b]], fade[a,b], mix[[second,length]], bar.
-In a silence the black bars close in; on the drop they are open again."""
+In a silence the black bars close in; on the drop they are open again.
+--strip   only a sheet of small pictures out of what is there so far, strip.jpg: 96 moments at even distances, dark where nothing is drawn yet. Safe while the film is being drawn"""
 import sys,os,json,subprocess,argparse,threading
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
-P=argparse.ArgumentParser();P.add_argument('dir');P.add_argument('song',nargs='?');P.add_argument('--phone',action='store_true');P.add_argument('--part');P.add_argument('--crf',type=int,default=17);P.add_argument('--name')
+P=argparse.ArgumentParser();P.add_argument('dir');P.add_argument('song',nargs='?');P.add_argument('--phone',action='store_true');P.add_argument('--part');P.add_argument('--crf',type=int,default=17);P.add_argument('--name');P.add_argument('--strip',action='store_true')
 HERE=os.path.dirname(os.path.abspath(__file__));FPS=30      # (as show.json says)
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(min(1,max(0,(x-a)/(b-a))))
 def face(weight,size):
@@ -68,8 +69,26 @@ def one(i):
     if b>.01:
         n=int(b);a[:n]=0;a[H-n:]=0;a[n]*=1-(b-n);a[H-1-n]*=1-(b-n)
     return np.clip(a+.5,0,255).astype(np.uint8).tobytes()
+def strip(d):
+    show=json.load(open(f'{d}/show.json'));f=show.get('fps',30);n=round(show['end']*f);k=max(1,-(-n//96));at=list(range(k//2,n,k));have=sum(os.path.exists(f'{d}/pictures/{i:05d}.png') for i in range(n));w=240;h=None;T=[]
+    for i in at:      # (one that is missing may have a neighbour)
+        g=next((j for j in sorted(range(i-k//2,min(n,i-k//2+k)),key=lambda j:abs(j-i)) if os.path.exists(f'{d}/pictures/{j:05d}.png')),None);m=None
+        if g is not None:
+            try:m=Image.open(f'{d}/pictures/{g:05d}.png').convert('RGB');h=h or m.height*w//m.width;m=m.resize((w,h),Image.LANCZOS)
+            except OSError:m=None
+        T.append((i/f,m))
+    if not h:sys.exit('nothing is drawn yet')
+    o=Image.new('RGB',(8*(w+3)-3,-(-len(T)//8)*(h+3)-3),(0,0,0));D=ImageDraw.Draw(o)
+    for q,(t,m) in enumerate(T):
+        x,y=q%8*(w+3),q//8*(h+3)
+        if m:o.paste(m,(x,y))
+        else:D.rectangle((x,y,x+w-1,y+h-1),fill=(26,26,30))
+        D.text((x+5,y+3),f"{next((s[0] for s in show['shots'] if s[1]<=t<s[2]),'')} {t:.1f}",fill=(255,255,255) if m else (110,110,120),stroke_width=1,stroke_fill=(0,0,0))
+    o.save(f'{d}/strip.new.jpg',quality=88);os.replace(f'{d}/strip.new.jpg',f'{d}/strip.jpg');print(f'{have} of {n} pictures are there; look at {d}/strip.jpg')
 if __name__=='__main__':
-    A=P.parse_args();show=json.load(open(f'{A.dir}/show.json'));FPS=show.get('fps',30);d=f'{A.dir}/pictures';W,H=Image.open(f"{d}/{(round(float(A.part.split(':')[0])*FPS) if A.part else 0):05d}.png").size;n0,n1=0,round(show['end']*FPS)
+    A=P.parse_args()
+    if A.strip:strip(A.dir);sys.exit()
+    show=json.load(open(f'{A.dir}/show.json'));FPS=show.get('fps',30);d=f'{A.dir}/pictures';W,H=Image.open(f"{d}/{(round(float(A.part.split(':')[0])*FPS) if A.part else 0):05d}.png").size;n0,n1=0,round(show['end']*FPS)
     if A.part:n0,n1=(round(float(x)*FPS) for x in A.part.split(':'))
     gone=[i for i in range(n0,n1) if not os.path.exists(f'{d}/{i:05d}.png')]
     if gone:sys.exit(f'{len(gone)} pictures are missing, the first is {gone[0]}')

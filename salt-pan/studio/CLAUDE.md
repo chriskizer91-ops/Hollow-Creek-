@@ -27,12 +27,21 @@ What makes the picture, one line each:
 1. **Listen**, if there is a song: `python3 lantern.py listen song.mp3` in the `lantern-engine` repository, look at its picture, keep `song.json`. Its `hits`, silences and drops are what the shots hang on.
 2. **Write** `films/<name>.js`: drives (`F.take`), then shots (`F.shot`) that follow each other without a gap, then `F.show`. The words are explained at the top of `stage.js`; `films/first-light.js` is the shortest example.
 3. **Drive**: `node make.js <name> out/<name> drive --song song.json`. It says for every drive when the truck is in the air, when it hits water and how fast it was. Put those moments on the music: `key:[second of the film, second of the drive]`.
-4. **Look**: `node make.js <name> out/<name> look`, then open `out/<name>/look.jpg`: the beginning, middle and end of every shot, rough. Change, look again. Always before the next step.
+4. **Look**: `node make.js <name> out/<name> look --quick`, then open `out/<name>/look.jpg`: the beginning, middle and end of every shot, small and with the game's own truck and palms. For where the camera stands and what happens. Then the same without `--quick`: larger, with the film's models. Change, look again. Always before the next step.
 5. **Look closely** at the two or three hardest pictures at full size and with all the sub pictures, before a night's work.
-6. **Film**: `node make.js <name> out/<name> film --workers 2`, in the background. It carries on where it was stopped. `--shots a,b` draws only those.
+6. **Film**: `node make.js <name> out/<name> film --workers 2`, in the background (1920 x 804, 24 pictures a second out of 24 sub pictures each, unless `--size --fps --sub` say otherwise). `--shots a,b` draws only those. `node make.js <name> out/<name> strip` makes a sheet of small pictures of what is there so far, `strip.jpg`, without disturbing the work: look at it now and then.
 7. **Finish**: `python3 finish.py out/<name> song.mp3 --phone`. Title, sound, `film.mp4` and a small copy. `--part 10:20` for a piece.
 
 Watch the whole film before you send it, also as a row of small pictures (`ffmpeg -vf fps=2,scale=320:-1,tile=8x6`).
+
+## What make.js keeps, and what it draws again
+
+- **It carries on where it was stopped**, also in the middle of a shot. A worker that crashes is replaced and its piece goes on; a picture at which three have fallen is left out and named at the end, the same command tries it again.
+- **A drive is never driven a second time without need.** The same drive never comes out the same twice, so all its pictures would be another film's. It is kept in `takes/` and driven anew only when its own words in the film file, or the game's driving, have changed (or `drive --again name`). A set that only draws differently keeps it.
+- **Pictures drawn by an older set stay.** One line says how many there are; `--redo` draws them again (with `--shots`, only those of these shots). Two sets in one shot can show as a jump: redo the whole shot.
+- When the words of a shot or its drive change, its old pictures go to `old/` and it is drawn anew. Pictures are written whole or not at all.
+- **Where two parts meet nobody sees it.** How bright a shot is, is worked out once and written down (`takes/<shot>.light.json`), and every worker reads the same curve: nothing pumps. `bright:1.2` in a shot makes it a fifth brighter, `eye:number` holds it. How it is done, and what a new thing in the world has to keep to: `STUDIO.md`, "One drive, several workers".
+- Before a worker can draw, its set opens (three to four minutes with the models) and it goes to its place (a drive is driven once more, then half a minute). So long shots of the same drive are cheaper than many drives.
 
 ## How long it takes
 

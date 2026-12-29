@@ -23,4 +23,9 @@ def apply(r,S):
     if S().count("const FLARES=")==1:
         r("function update(cut){const now=GAME.time,t=GAME.car,o=MLR.other,q=CLOCK.now","function fell(f){const now=GAME.time,t=GAME.car,o=MLR.other,w=under(t,f)?t:o&&o!==t&&under(o,f)?o:null;if(w){f.down=now;const s=Math.hypot(w.v[0],w.v[2]);if(s>.5){f.fx=w.v[0]/s;f.fz=w.v[2]/s;}else{f.fx=f.lx;f.fz=f.lz;}}}\nS.fell=()=>{for(const f of S.list)if(f.down<0)fell(f);};\nfunction update(cut){const now=GAME.time,t=GAME.car,q=CLOCK.now")
         r("if(now<last)for(const f of S.list){f.down=-1;f.lit=now-100;}","if(now<last&&!TAKES.film)for(const f of S.list){f.down=-1;f.lit=now-100;}")
+        # and what the lens sees of them goes by the place of the lens alone while a take is played: in the game two of them are asked for in each picture whether there is water for their likeness,
+        # and the answer comes slowly. (Two workers who come to the same picture by different ways would see different likenesses.) Nor do they take their time to catch fire
+        r("for(let j=cut?N:2;j--;){const f=S.list[turn=(turn+1)%N],","if(TAKES.film)for(const f of S.list){const q=.75/Math.max(.8,e[1]-f.lev+.75);f.shown=f.wet=f.y<f.lev-.012?sst(.007,-.017,WG.mlBaseH(f.x+(e[0]-f.x)*q-WG.mlA.x,f.z+(e[2]-f.z)*q-WG.mlA.z)):0;}else for(let j=cut?N:2;j--;){const f=S.list[turn=(turn+1)%N],")
+        r("f.shown=cut?f.wet:","f.shown=cut||TAKES.film?f.wet:")
+        r("if(f.down<0){if(cut)f.lit=now-99;","if(f.down<0){if(cut||TAKES.film)f.lit=now-99;")
         r("if(f.down<0){const w=under(t,f)?t:o&&o!==t&&under(o,f)?o:null;if(w){f.down=now;const s=Math.hypot(w.v[0],w.v[2]);if(s>.5){f.fx=w.v[0]/s;f.fz=w.v[2]/s;}else{f.fx=lx;f.fz=lz;}}}\n","if(f.down<0&&!TAKES.on&&!TAKES.film)fell(f);\n")

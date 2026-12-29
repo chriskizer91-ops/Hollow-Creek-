@@ -38,14 +38,32 @@ The set's shader makes the finish (paint, glass, rubber, mud, salt, water, blue 
 
 ## One drive, several workers
 
-`await f.saveTake('x.take')` writes the drive to a file (2 to 8 MB), `await f.loadTake('x.take')` in another process drives it again and stops with an error if a single step is off. After that both draw the same picture: 1 of 255 at most, measured with `SET.at(1.5); SET.picture({sub:2})` in two processes. What to keep to:
+`await f.saveTake('x.take')` writes the drive to a file (2 to 8 MB), `await f.loadTake('x.take')` in another process drives it again and stops with an error if a single step is off. The inputs alone are not enough: two pages with the same inputs are metres apart after a few seconds. So never repeat a drive by its hands, use the file. `make.js` does all of this.
 
-- the inputs alone are not enough (two pages with the same inputs are metres apart after a few seconds), so never repeat a drive by its hands: use the file
-- the same `out/set.html` in all workers; a take from another build is refused
-- loading takes about as long as the drive (longer on a busy computer), once for each worker
-- the camera is not in the take: give every worker the same shot
-- a jump into the take draws some pictures before the first one that counts (`SET.at` does that); keep no picture drawn without it
+**Where parts meet.** A picture must not know by which way the worker came to it. What a picture could take from the ones before, and what stands in its place:
+
+| What | How it is now |
+|---|---|
+| the eye | it does not go along from picture to picture any more. `F.light(shot)` looks twice a second along the shot, the curve is smoothed and written down (`takes/<shot>.light.json`), and every worker reads the same curve (`SET.curve`). It knows what comes, so it neither lags nor pumps |
+| dice of the lens | go by the moment the picture is made for, not by the clock as the picture before had left it |
+| the camera that follows softly | goes once for every picture, drawn or not (`SET.skip`), at the moment the shutter opens, after two seconds of run-up |
+| which way everything went since the picture before, how far off the lens looked | the picture before is drawn in part, its first and its last sub picture (`SET.warm`) |
+| what stands about in the land (it comes from another thread, a few pieces with every picture) | `SET.land` waits until all of it is there, before the first picture of a piece |
+| how wet it is under the truck (its lamps behind go by it) | the last half second of the way, not a value that moves on with every picture |
+| spray, tracks, wake, soil | go by the steps of the take; reeds, torches and the light on the truck from below too |
+
+`F.begin(shot,n)` does it in this order: jump to two seconds before the shot, let the camera run, count the pictures up to n - 2, warm n - 1. A camera of your own may keep things from picture to picture, but only out of T, dt and the truck it is given.
+
+Measured (480 x 200 out of 4, all models). In the same page, picture 30 begun at 30, at 29 or at 28: 300 to 600 of 96,000 dots differ, by 1 of 255 (light that goes from one picture into the next in the mirrors of the water and the paint). The first picture of a fresh page against the same picture of another process: 413 dots, by 1. What is left: **on water that lies flat and far before the lens** two pages differ in single specks, 1,300 dots, 340 of them by more than 1, the most by 13. One page is always the same with itself; the numbers and all textures that can be read back were equal in both; the points of the meshes and the depth pictures were not compared, and the reason is not found. From one picture to the next 75,000 dots change by more than 1 there: it cannot be seen as a joint.
+
 - begin a shot a second into the drive, so that the wake and the spray are there already
+- something new in the world that glides or remembers (a lamp that warms up, a ripple that dies away): put it into the steps of the take (`go` in `src/takes.js`), or work it out from the time
+
+## A long run
+
+What a set holds after many pictures, measured: 60 pictures in one set at 480 x 200 out of 4, two shots of one drive, with all the models. Textures 63, buffers 25, framebuffers 58, programs 42, vertex arrays 10: the same after the first picture and after the sixtieth. The graphics process stayed between 5.1 and 5.3 GB, the numbers of the page (JavaScript) between 286 and 304 MB, a picture took 38 s in the first half and 32 in the second (the computer was busy with other things). The page itself went from 660 to 770 MB in the second half; another set that had driven two drives, read three out of files and drawn some thirty pictures lay between 820 and 940 and did not climb when 600 pictures were saved out of it.
+
+`--fresh 200` closes the set after so many pictures and opens a new one (it costs three to four minutes and the way to its place, and nobody sees the joint). It is off by default. `make.js` writes the gigabytes of a worker into its line once a minute: if that number climbs from hour to hour, stop it, and carry on with `--fresh`.
 
 ## The light and the models together
 

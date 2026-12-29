@@ -56,36 +56,53 @@ function whole(U,B,I,nv,lens,sz){const p=new Int32Array(nv).fill(-1),up=i=>{whil
   for(let i=0;i<nv;i++)if(p[i]>=0)of[i]=bx.get(up(i))[6];const face=[],most=new Float32Array(n);for(let i=0;i<n;i++)face.push([0,1,0]);
   for(let i=0;i<I.length;i+=3){const c=of[I[i]];if(c<0)continue;const q=[0,1,2].map(k=>[0,1,2].map(e=>U[I[i+k]*10+e]*s[e])),w=cross(sub(q[1],q[0]),sub(q[2],q[0])),l=len(w);if(l>most[c]){most[c]=l;face[c]=w.map(a=>a/l);}}
   return {n,of,face};}
-/* ---------- one part: cut into pieces, thinner lists made ----------
-   o.cell the size of a piece, o.lod the cells (m) of the thinner lists. see: which materials are glass */
-function part(name,vb,I,q,F,o){const nv=q.nv,U=new Uint16Array(vb.buffer,vb.byteOffset,nv*10),B=vb,sz=q.mx.map((a,i)=>Math.max(a-q.mn[i],1e-6)),lens=F.mats.map(m=>m.kind==='glass'||m.kind==='lens');
+/* ---------- one part: thinner lists made, cut into pieces ----------
+   o.lod the cells (m) of the thinner lists, o.cell the size of a piece, o.dir: what looks another of six ways is another piece (so what looks away is not drawn at all), o.turn: pieces of a ring about
+   the axle instead of squares, o.solid the cells of a second set of lists in which only the shape counts, for the pictures that are nothing but distance. A piece's corners lie side by side in the
+   card's memory, and each knows its piece (P.I): with one drawing for each part the card tells how many dots of every piece are seen */
+const DIRS=[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]],ROUND=24;
+function part(name,vb,I,q,F,o){const nv=q.nv,U=new Uint16Array(vb.buffer,vb.byteOffset,nv*10),B=vb,sz=q.mx.map((a,i)=>Math.max(a-q.mn[i],1e-6)),lens=F.mats.map(m=>m.kind==='glass'||m.kind==='lens'),x0=sz.map(a=>a/65535);
   /* (of the corners in one cell the one with the largest triangle at it stands for the others: the flat of a door and not the rounding of its edge, or the door would shine like the rounding) */
-  const big=new Float32Array(nv);{const x=sz.map(a=>a/65535);for(let i=0;i<I.length;i+=3){const a=I[i]*10,b=I[i+1]*10,c=I[i+2]*10,p=(U[b]-U[a])*x[0],q=(U[b+1]-U[a+1])*x[1],r=(U[b+2]-U[a+2])*x[2],u=(U[c]-U[a])*x[0],v=(U[c+1]-U[a+1])*x[1],w=(U[c+2]-U[a+2])*x[2],e=(q*w-r*v)**2+(r*u-p*w)**2+(p*v-q*u)**2;for(let k=0;k<3;k++)if(e>big[I[i+k]])big[I[i+k]]=e;}}
-  const lists=[I],LF=o.leaf&&F.mats.some(m=>LEAF.test(m.name))?leaves(vb,I,nv,F.mats):null;
-  o.lod.forEach((c,lv)=>{const s=sz.map(a=>a/65535/c),rep=new Uint32Array(nv),size=1<<Math.ceil(Math.log2(nv*1.6+2)),tab=new Int32Array(size).fill(-1),k1=new Uint32Array(nv),k2=new Uint32Array(nv),best=new Uint32Array(nv);
-    if(LF)LF.rep(rep,...o.leaf[lv]);
-    for(let i=0;i<nv;i++){if(LF&&LF.at[i]>=0)continue;const u=i*10,b=i*STR,ix=U[u]*s[0]|0,iy=U[u+1]*s[1]|0,iz=U[u+2]*s[2]|0;
+  const big=new Float32Array(nv);{const x=x0;for(let i=0;i<I.length;i+=3){const a=I[i]*10,b=I[i+1]*10,c=I[i+2]*10,p=(U[b]-U[a])*x[0],q=(U[b+1]-U[a+1])*x[1],r=(U[b+2]-U[a+2])*x[2],u=(U[c]-U[a])*x[0],v=(U[c+1]-U[a+1])*x[1],w=(U[c+2]-U[a+2])*x[2],e=(q*w-r*v)**2+(r*u-p*w)**2+(p*v-q*u)**2;for(let k=0;k<3;k++)if(e>big[I[i+k]])big[I[i+k]]=e;}}
+  /* which of the six ways a corner faces */
+  const way=new Uint8Array(nv);for(let i=0,u=0;i<nv;i++,u+=10){const nx=(U[u+4]<<16>>16)/32767,nz=(U[u+5]<<16>>16)/32767,ax=Math.abs(nx),az=Math.abs(nz),ny=1-ax-az;way[i]=ny>.5?0:ny<-.5?1:ax>az?(nx>0?2:3):(nz>0?4:5);}
+  const LF=o.leaf&&F.mats.some(m=>LEAF.test(m.name))?leaves(vb,I,nv,F.mats):null,lr=LF?new Uint32Array(nv):null,NO=0xffffffff,rep=new Uint32Array(nv),top=1<<Math.ceil(Math.log2(Math.min(nv,I.length)*1.6+2)),tab=new Int32Array(top),k1=new Uint32Array(nv),k2=new Uint32Array(nv),best=new Uint32Array(nv),seen=new Int32Array(top*2);
+  /* a list with cells of c out of the list L0. bare: only the shape */
+  const thin=(L0,c,lv,bare)=>{const s0=x0[0]/c,s1=x0[1]/c,s2=x0[2]/c,mask=(1<<Math.ceil(Math.log2(Math.min(nv,L0.length)*1.6+2)))-1,turned=bare||(o.leaf||o.soft)&&c>.01,loose=bare||o.soft&&c>.05;tab.fill(-1,0,mask+1);rep.fill(NO);if(LF)LF.rep(lr,...o.leaf[lv]);
+    for(let e=0;e<L0.length;e++){const i=L0[e];if(rep[i]!==NO||LF&&LF.at[i]>=0)continue;const u=i*10,b=i*STR,ix=U[u]*s0|0,iy=U[u+1]*s1|0,iz=U[u+2]*s2|0;
       /* (corners that face quite different ways stay apart: an edge stays an edge) */
-      const nx=(U[u+4]<<16>>16)/32767,nz=(U[u+5]<<16>>16)/32767,ny=1-Math.abs(nx)-Math.abs(nz),ax=Math.abs(nx),az=Math.abs(nz),w=(o.leaf||o.soft)&&c>.01?0:ny>.5?0:ny<-.5?1:ax>az?(nx>0?2:3):(nz>0?4:5);
-      const a=(ix|iy<<13|w<<26)>>>0,d=(iz|B[b+6]<<16|(o.soft&&c>.05?0:B[b+7])<<24)>>>0;let h=(Math.imul(a,0x9E3779B1)^Math.imul(d,0x85EBCA6B))>>>0;h=(h^h>>>15)&size-1;let j;while((j=tab[h])>=0&&(k1[j]!==a||k2[j]!==d))h=h+1&size-1;if(j<0){tab[h]=i;k1[i]=a;k2[i]=d;rep[i]=i;best[i]=i;}else{rep[i]=j;if(big[i]>big[best[j]])best[j]=i;}}
-    for(let i=0;i<nv;i++)if(!(LF&&LF.at[i]>=0))rep[i]=best[rep[i]];
-    const L=new Uint32Array(I.length);let n=0;const seen=new Int32Array(size*2).fill(-1),mk=size*2-1;
-    for(let i=0;i<I.length;i+=3){const a=rep[I[i]],b=rep[I[i+1]],d=rep[I[i+2]];if(a===b||b===d||a===d)continue;
+      const a=(ix|iy<<13|(turned?0:way[i])<<26)>>>0,d=(bare?iz:iz|B[b+6]<<16|(loose?0:B[b+7])<<24)>>>0;let h=(Math.imul(a,0x9E3779B1)^Math.imul(d,0x85EBCA6B))>>>0;h=(h^h>>>15)&mask;let j;while((j=tab[h])>=0&&(k1[j]!==a||k2[j]!==d))h=h+1&mask;if(j<0){tab[h]=i;k1[i]=a;k2[i]=d;rep[i]=i;best[i]=i;}else{rep[i]=j;if(big[i]>big[best[j]])best[j]=i;}}
+    const L=new Uint32Array(L0.length),mk=mask*2+1;let n=0;seen.fill(-1,0,mk+1);const of=LF?i=>LF.at[i]>=0?lr[i]:best[rep[i]]:i=>best[rep[i]];
+    for(let i=0;i<L0.length;i+=3){const a=of(L0[i]),b=of(L0[i+1]),d=of(L0[i+2]);if(a===b||b===d||a===d)continue;
       /* (the same three corners are drawn once) */const p=Math.min(a,b,d),r=Math.max(a,b,d),m=a+b+d-p-r;let h=(Math.imul(p,0x9E3779B1)^Math.imul(m,0x85EBCA6B)^Math.imul(r,0xC2B2AE35))>>>0;h=(h^h>>>14)&mk;let t,dup=false;while((t=seen[h])>=0){const x=L[t],y=L[t+1],z=L[t+2],e=Math.min(x,y,z),g=Math.max(x,y,z);if(e===p&&g===r&&x+y+z-e-g===m){dup=true;break;}h=h+1&mk;}if(dup)continue;seen[h]=n;L[n++]=a;L[n++]=b;L[n++]=d;}
-    lists.push(L.slice(0,n));});
-  /* the pieces */
-  const g=sz.map(a=>Math.max(1,Math.min(32,Math.ceil(a/o.cell)))),N=g[0]*g[1]*g[2],gs=g.map(a=>a/65536),PN=lens.some(Boolean)?whole(U,B,I,nv,lens,sz):null,NC=N+(PN?PN.n:0),of=i=>{if(PN&&PN.of[i]>=0)return N+PN.of[i];const u=i*10;return ((U[u]*gs[0]|0)*g[1]+(U[u+1]*gs[1]|0))*g[2]+(U[u+2]*gs[2]|0);};
-  const C=[];for(let i=0;i<NC;i++)C.push(null);const total=lists.reduce((a,l)=>a+l.length,0),out=new Uint32Array(total);let at=0;
-  lists.forEach((L,l)=>{const n=new Uint32Array(NC+1),t=new Uint16Array(L.length/3);for(let i=0,j=0;i<L.length;i+=3,j++){const c=t[j]=of(L[i]);n[c+1]+=3;}for(let c=0;c<NC;c++)n[c+1]+=n[c];const p=n.slice();
-    for(let i=0,j=0;i<L.length;i+=3,j++){const c=t[j],d=at+p[c];p[c]+=3;out[d]=L[i];out[d+1]=L[i+1];out[d+2]=L[i+2];if(!l){let x=C[c];if(!x)x=C[c]={mn:[1e9,1e9,1e9],mx:[-1e9,-1e9,-1e9],r:[],see:+(c>=N),pn:c-N};for(let k=0;k<3;k++){const u=L[i+k]*10;for(let e=0;e<3;e++){const v=U[u+e];if(v<x.mn[e])x.mn[e]=v;if(v>x.mx[e])x.mx[e]=v;}}}}
-    for(let c=0;c<NC;c++)if(C[c])C[c].r.push(at+n[c],n[c+1]-n[c]);at+=L.length;});
-  const ch=C.filter(Boolean).sort((a,b)=>a.see-b.see);ch.forEach((c,i)=>c.i=i);for(const c of ch)for(let e=0;e<3;e++){c.mn[e]=q.mn[e]+c.mn[e]/65535*sz[e];c.mx[e]=q.mn[e]+c.mx[e]/65535*sz[e];}
+    return L.slice(0,n);};
+  /* (made out of the thinnest list that has cells of a third or less: the same shape, and quicker by far. What is all shape needs no list of its own as long as it is that fine) */
+  const lists=[I],from=c=>{let l=LF?0:o.lod.length;while(l>0&&!(o.lod[l-1]*3.2<=c&&lists[l]))l--;return lists[l];};o.lod.forEach((c,lv)=>lists.push(thin(from(c),c,lv,false)));const NL=lists.length;let glassy=lens.some(Boolean);
+  if(o.solid){const see=i=>lens[B[i*STR+6]];for(const c of o.solid){let L=from(c);if(glassy)L=L.filter((v,i)=>!see(L[i-i%3]));lists.push(thin(L,c,0,true));}}
+  /* the pieces: which one each corner belongs to. A triangle goes with its last corner, that is the one whose number the card hands on */
+  const g=o.turn?[Math.ceil(Math.max(-q.mn[0],q.mx[0])*1.06/o.cell),Math.max(1,Math.ceil(sz[2]/o.cell)),ROUND]:sz.map(a=>Math.max(1,Math.min(48,Math.ceil(a/o.cell)))),N0=g[0]*g[1]*g[2],gs=g.map(a=>a/65536),W6=o.dir?6:1,PN=glassy?whole(U,B,I,nv,lens,sz):null,raw=new Int32Array(N0*W6+(PN?PN.n:0)).fill(-1),at=new Uint32Array(nv);
+  for(let i=0;i<nv;i++){if(PN&&PN.of[i]>=0){at[i]=N0*W6+PN.of[i];continue;}const u=i*10;let c;if(o.turn){const x=q.mn[0]+U[u]*x0[0],y=q.mn[1]+U[u+1]*x0[1];c=(Math.min(g[0]-1,Math.hypot(x,y)/o.cell|0)*g[1]+(U[u+2]*g[1]/65536|0))*ROUND+Math.min(ROUND-1,(Math.atan2(y,x)/(2*Math.PI)+.5)*ROUND|0);}else c=((U[u]*gs[0]|0)*g[1]+(U[u+1]*gs[1]|0))*g[2]+(U[u+2]*gs[2]|0);at[i]=o.dir?c*6+way[i]:c;}
+  for(let l=0;l<NL;l++){const L=lists[l];for(let i=2;i<L.length;i+=3)raw[at[L[i]]]=0;}let N=0,nb=0;for(let i=0;i<raw.length;i++){if(i===N0*W6)nb=N;if(!raw[i])raw[i]=N++;}if(!PN||!PN.n)nb=N;if(N>65535)throw Error(name+': too many pieces');
+  const p={name,mn:q.mn,mx:q.mx,sz,N,nb,NL,lod:o.lod,row:F.row,pie:0,pic:F.pic,see:N>nb,BX:new Float32Array(N*6),rg:new Uint32Array(N*NL*2),whole:new Uint32Array(NL*2),way:o.dir?new Uint8Array(N):null,ch:[],n:lists.slice(0,NL).map(l=>l.length/3)};for(let i=0;i<N;i++)for(let e=0;e<3;e++){p.BX[i*6+e]=1e9;p.BX[i*6+3+e]=-1e9;}
+  if(o.turn){p.ring=new Uint16Array(N);p.arc=new Uint8Array(N);p.rings=g[0]*g[1];}
+  raw.forEach((n,r)=>{if(n<0||r>=N0*W6)return;const c=o.dir?r/6|0:r;if(o.dir)p.way[n]=r%6;if(o.turn){p.ring[n]=c/ROUND|0;p.arc[n]=c%ROUND;}});
+  const total=lists.reduce((a,l)=>a+l.length,0),out=new Uint32Array(total);let put=0;const BX=p.BX;
+  for(let l=0;l<NL;l++){const L=lists[l],n=new Uint32Array(N+1),t=new Uint16Array(L.length/3);for(let i=2,j=0;i<L.length;i+=3,j++){const c=t[j]=raw[at[L[i]]];n[c+1]+=3;}for(let c=0;c<N;c++)n[c+1]+=n[c];const m=n.slice();
+    for(let i=0,j=0;i<L.length;i+=3,j++){const c=t[j],d=put+m[c],b=c*6;m[c]+=3;for(let k=0;k<3;k++){const v=L[i+k],u=v*10;out[d+k]=v;for(let e=0;e<3;e++){const w=U[u+e];if(w<BX[b+e])BX[b+e]=w;if(w>BX[b+3+e])BX[b+3+e]=w;}}}
+    for(let c=0;c<N;c++){p.rg[(c*NL+l)*2]=put+n[c];p.rg[(c*NL+l)*2+1]=n[c+1]-n[c];}p.whole[l*2]=put;p.whole[l*2+1]=n[nb];put+=L.length;lists[l]=null;}
+  for(let i=0;i<N*6;i++)BX[i]=q.mn[i%3]+BX[i]*x0[i%3];
+  /* all that is only shape: the lists for the maps of the sun and the sky, in pieces of half a metre */
+  if(o.solid){const c=.5,h=sz.map(a=>Math.max(1,Math.ceil(a/c))),M=h[0]*h[1]*h[2],D={N:M,nb:M,NL:o.solid.length,lod:o.solid.slice(1),BX:new Float32Array(M*6),rg:new Uint32Array(M*o.solid.length*2)};for(let i=0;i<M;i++)for(let e=0;e<3;e++){D.BX[i*6+e]=1e9;D.BX[i*6+3+e]=-1e9;}
+    for(let l=0;l<D.NL;l++){const L=lists[NL+l],n=new Uint32Array(M+1),of=v=>((U[v*10]/65536*h[0]|0)*h[1]+(U[v*10+1]/65536*h[1]|0))*h[2]+(U[v*10+2]/65536*h[2]|0);for(let i=2;i<L.length;i+=3)n[of(L[i])+1]+=3;for(let c=0;c<M;c++)n[c+1]+=n[c];const m=n.slice();
+      for(let i=0;i<L.length;i+=3){const c=of(L[i+2]),d=put+m[c],b=c*6;m[c]+=3;for(let k=0;k<3;k++){const v=L[i+k];out[d+k]=v;for(let e=0;e<3;e++){const w=q.mn[e]+U[v*10+e]*x0[e];if(w<D.BX[b+e])D.BX[b+e]=w;if(w>D.BX[b+3+e])D.BX[b+3+e]=w;}}}
+      for(let c=0;c<M;c++){D.rg[(c*D.NL+l)*2]=put+n[c];D.rg[(c*D.NL+l)*2+1]=n[c+1]-n[c];}put+=L.length;}p.bare=D;}
+  /* the corners in the order they are first asked for */
+  const V0=new Uint32Array(vb.buffer,vb.byteOffset,nv*5),V1=new Uint32Array(nv*5),V2=new Uint16Array(V1.buffer),to=rep.fill(NO);let nn=0;for(let i=0;i<total;i++){const v=out[i];let w=to[v];if(w===NO){w=to[v]=nn++;const a=v*5,b=w*5;V1[b]=V0[a];V1[b+1]=V0[a+1];V1[b+2]=V0[a+2];V1[b+3]=V0[a+3];V1[b+4]=V0[a+4];V2[w*10+9]=raw[at[v]];}out[i]=w;}
   /* (which way a pane looks out of the truck: across its flattest side, away from the middle of the cabin) */
-  if(PN)for(const c of ch)if(c.see){const w=PN.face[c.pn],m=[0,1,2].map(i=>(c.mn[i]+c.mx[i])/2),v=[m[0]+.7,m[1]-1.2,m[2]];c.m=m;c.out=w[0]*v[0]+w[1]*v[1]+w[2]*v[2]<0?w.map(a=>-a):w;}
-  const vao=gl.createVertexArray(),b=gl.createBuffer(),ib=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,vb,gl.STATIC_DRAW);
-  [[0,3,gl.UNSIGNED_SHORT,true,0],[1,2,gl.UNSIGNED_BYTE,false,6],[2,2,gl.SHORT,true,8],[3,2,gl.HALF_FLOAT,false,12],[4,2,gl.UNSIGNED_BYTE,true,16]].forEach(([i,n,t,z,a])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,z,STR,a);});
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,out,gl.STATIC_DRAW);gl.bindVertexArray(null);
-  return {name,vao,b,ib,mn:q.mn,mx:q.mx,sz,ch,lod:o.lod,n:lists.map(l=>l.length/3),row:F.row,pie:0,pic:F.pic,see:lens.some(Boolean)};}
+  if(PN)raw.forEach((n,r)=>{if(n<0||r<N0*W6)return;const w=PN.face[r-N0*W6],m=[0,1,2].map(i=>(BX[n*6+i]+BX[n*6+3+i])/2),v=[m[0]+.7,m[1]-1.2,m[2]];p.ch.push({i:n,m,out:w[0]*v[0]+w[1]*v[1]+w[2]*v[2]<0?w.map(a=>-a):w});});
+  const vao=p.vao=gl.createVertexArray(),b=p.b=gl.createBuffer(),ib=p.ib=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,V1.subarray(0,nn*5),gl.STATIC_DRAW);
+  [[0,3,gl.UNSIGNED_SHORT,true,0],[1,2,gl.UNSIGNED_BYTE,false,6],[2,2,gl.SHORT,true,8],[3,2,gl.HALF_FLOAT,false,12],[4,2,gl.UNSIGNED_BYTE,true,16],[5,1,gl.UNSIGNED_SHORT,false,18]].forEach(([i,n,t,z,a])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,z,STR,a);});
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,out,gl.STATIC_DRAW);gl.bindVertexArray(null);return p;}
 /* triangles that lie wholly where cut(x,y,z) says: made into nothing */
 function clear(q,a,at,cut){const U=new Uint16Array(a,at+q.v,q.nv*10),I=new Uint32Array(a,at+q.i,q.nt*3),s=q.mx.map((m,i)=>(m-q.mn[i])/65535),c=new Uint8Array(q.nv);for(let i=0;i<q.nv;i++)c[i]=+cut(U[i*10]*s[0]+q.mn[0],U[i*10+1]*s[1]+q.mn[1],U[i*10+2]*s[2]+q.mn[2]);for(let i=0;i<I.length;i+=3)if(c[I[i]]&c[I[i+1]]&c[I[i+2]])I[i+1]=I[i+2]=I[i];}
 /* the materials of the parts that are kept (a picture nobody shows need not lie there) */
@@ -99,10 +116,10 @@ function pieces(L,f){const r=pieN;pieN+=2;if(pieN>64)throw Error('too many plant
 /* switched on only later: they are read when the camera comes in the next time */
 let asked=false;const want=async()=>{if(!asked)await bring();},bring=()=>load().catch(e=>{S.err.push(String(e&&e.stack||e));console.error('the film models: '+(e&&e.message||e)+' (the game\'s own are shown)');});
 /* what is read, and how it is cut */
-const LV=[[[0,.09,.235,.41,.59,.82,1],[-1,0,1]],[[0,.3,.65,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,1],[-1,1]]],TL_=[.0026,.0055,.012,.03,.07],PALM={pic:S.pic.palms,cell:1.6,lod:[.006,.014,.03,.06,.12],leaf:LV},NEAR=['palm_tall','palm_bow','palm_sprout'],FILES={'truck-body':{cell:.36,lod:TL_,cut:{cabin:(x,y,z)=>Math.abs(z)>.70&&Math.hypot(x+1.36,y-.50)<.64}},'truck-wheel':{cell:9,lod:TL_},'truck-axles':{cell:9,lod:TL_,part:k=>/^axle/.test(k)?{cell:.4}:null},'truck-frame':{cell:.5,lod:TL_},'truck-under':{cell:.5,lod:TL_},
+const LV=[[[0,.09,.235,.41,.59,.82,1],[-1,0,1]],[[0,.3,.65,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,.45,1],[-1,1]],[[0,1],[-1,1]]],TL_=[.0026,.0035,.0047,.0063,.0085,.0115,.0155,.021,.03,.05],BARE=[.012,.025,.05,.08],TR=(cell,o)=>Object.assign({cell,lod:TL_,solid:BARE,dir:1},o),ONE=k=>/^(axle)/.test(k)?{cell:.16}:{cell:9,dir:0},PALM={pic:S.pic.palms,cell:1.6,lod:[.006,.014,.03,.06,.12],leaf:LV},NEAR=['palm_tall','palm_bow','palm_sprout'],FILES={'truck-body':TR(.16,{cut:{cabin:(x,y,z)=>Math.abs(z)>.70&&Math.hypot(x+1.36,y-.50)<.64}}),'truck-wheel':TR(.09,{part:k=>/^cal/.test(k)?{cell:9,dir:0}:{turn:1}}),'truck-axles':TR(.16,{part:ONE}),'truck-frame':TR(.16),'truck-under':TR(.16),
   palms:PALM,reeds:{pic:S.pic.reeds,cell:9,lod:[.002,.005,.014,.04],leaf:[LV[0],LV[1],LV[2],LV[4]]},mangrove:{pic:S.pic.mangrove,cell:1.2,lod:[.004,.010,.025,.06,.13],soft:1},small:{pic:S.pic.small,cell:9,lod:[.0012,.004,.012,.035],soft:1},flare:{pic:S.pic.flare,only:k=>/^(stake|flare|ember)$/.test(k),cell:9,lod:[.002,.006,.02]}};
 /* (where the reeds stand is laid out in any case: how they are bent belongs to a take, and a take must fit a page with the models and one without) */
-async function load(){const t0=performance.now(),F=S.F;G=R.G;if(!REEDS.list)REEDS.init();if(!SET.film.truck&&!SET.film.plants)return 0;asked=true;
+async function load(){const t0=performance.now(),F=S.F;G=R.G;MD=gl.getExtension('WEBGL_multi_draw');if(!REEDS.list)REEDS.init();if(!SET.film.truck&&!SET.film.plants)return 0;asked=true;
   /* the palms: a file for each kind, as fine as the lens could want it; for a kind that has none, the lighter file that holds them all */
   {const share={mats:[]},want=[];for(const n of [...NEAR,'palms']){const H=await head(n),k=n.slice(5);if(n==='palms'){if(!want.length)delete FILES.palms;else{FILES.palms=Object.assign({share,only:k=>want.includes(k)},PALM);if(H)share.mats.push(...H.mats);}}else if(H){FILES[n]=Object.assign({share},PALM);share.mats.push(...H.mats);}else want.push(k);}}
   for(const k in FILES)await file(k,Object.assign({},FILES[k]));joints();tables();
@@ -118,7 +135,7 @@ async function again(n){const o=S.F[n];if(o)for(const k in o.part){const p=o.par
 /* ---------- the programs: made again whenever the land's are (another way to light) ---------- */
 const FULL='void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.);}';let made=null,landSeen=null;const key=()=>JSON.stringify(landDefs())+rutShaders().LITFN.length;
 function programs(){const L='#define FLPX gl_FragCoord.xy\n'+rutShaders().LITFN,d=landDefs(),old=Object.values(P);if(L.includes('vec3 flAmb('))d.TRUELIGHT=1;if(L.includes('vec3 flMirror('))d.TRUESELF=1;made=key();landSeen=P_LAND;const mk=(n,x)=>G.program('film '+n,HEAD+VS,L+FS,Object.assign({},d,x));
-  P={T:mk('truck',{}),Q:mk('plants',{PICS:1}),G:mk('glass',{GLASS:1}),D:G.program('film depth',HEAD+VS,'out vec4 o;void main(){o=vec4(0.);}',{DEPTH:1}),S:G.program('film sheets',HEAD+VS,GEO,{}),X:G.program('film truck, dot by dot',FULL,L+FS,Object.assign({DEFER:1},d)),I:G.program('film numbers',HEAD+VS,'uniform vec4 uId;out vec4 o;void main(){o=uId;}',{DEPTH:1})};
+  P={T:mk('truck',{}),Q:mk('plants',{PICS:1}),G:mk('glass',{GLASS:1}),D:G.program('film depth',HEAD+VS,'out vec4 o;void main(){o=vec4(0.);}',{DEPTH:1}),S:G.program('film sheets',HEAD+VS,GEO,{}),X:G.program('film truck, dot by dot',FULL,L+FS,Object.assign({DEFER:1},d)),I:G.program('film numbers',HEAD+VS,'flat in int vId;out vec4 o;void main(){o=vec4(float(vId&255),float(vId>>8&255),float(vId>>16&255),255.)/255.;}',{DEPTH:1,NUMBER:1})};
   /* (the plants dot by dot look at nineteen pictures at once) */if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)>=20)Object.assign(P,{L:G.program('film leaves',HEAD+VS,GEO,{LEAVES:1}),Y:G.program('film plants, dot by dot',FULL,L+FS,Object.assign({DEFER:1,PICS:1},d))});landDrop(old);for(const k in P)G.finish(P[k]);}
 /* ================= THE TRUCK =================
    Everything that moves is laid out from the game's own numbers: the wheels' height on their springs, the steering, how far each wheel has turned. rig() makes the list
@@ -149,7 +166,7 @@ function rig(t){const X=pose(t),K=S.rig,A=K.A,I=K.I,HZ=I.wheels.centreF[2],L=[],
   X.w.forEach((w,i)=>{const a=ax[w.front?'F':'R'],C=mul(a.M,M4T(0,0,HZ*w.side),w.front?M4RY(-X.st):M4.id()),s=w.side,T=mul(C,s<0?M4RY(Math.PI):M4.id(),M4RZ(-s*w.ang),M4S(w.k,w.k,w.k));w.C=C;w.T=T;
     /* the ground under it: a plane through the lowest place the tyre reaches */
     const m=at(M4.mul(M0,C),[0,0,0]),o=M4.mul(M0,C),e=un([o[8],o[9],o[10]]),n=un(w.n),D=w.R-w.give;
-    const ty={how:3,A:[...n,D-dot(n,m)],B:[...m,w.give],C:[...e,w.R],g:2,w:i};put(K.W.tyre,T,ty);put(K.W.rim,T,{g:1,w:i,wh:1});put(K.W.disc,T,{g:1,w:i,wh:1});
+    const ty={how:3,A:[...n,D-dot(n,m)],B:[...m,w.give],C:[...e,w.R],g:2,w:i,rot:-s};put(K.W.tyre,T,ty);put(K.W.rim,T,{g:1,w:i,wh:1,rot:-s});put(K.W.disc,T,{g:1,w:i,wh:1,rot:-s});
     const cal=w.front?(s>0?'caliper':'caliperFL'):(s>0?'caliperRR':'caliperRL');put(K.W[cal]||K.W.caliper,K.W[cal]?C:mul(C,s<0?M4RY(Math.PI):M4.id()),{wh:1});});
   put(A.axleF,ax.F.M,{un:1});put(A.axleR,ax.R.M,{un:1});
   /* springs and shocks: from an eye on the axle to an eye on the body */
@@ -177,35 +194,51 @@ function loose(k,K,Mb,X,t,put){const q=Array.isArray(K.ropes)?K.ropes.find(r=>r.
 const eyeOf=(U,h)=>{const v=U.uVPnj||U.uVP;return {VP:U.uVP,e:U.uCam,k:Math.hypot(v[1],v[5],v[9])*h*.5,f:S.fine*idle()};},sunOf=(VP,n)=>({VP,e:null,min:S.least,k:Math.hypot(VP[0],VP[4],VP[8])*n*.5,f:S.fine*idle()});
 let UP=null;const last={};/* while the set only runs itself in (no picture is being made) a coarse truck and few palms will do */
 const idle=()=>R.sub&&R.sub.n>3?1:5;const u4=(k,v)=>{const u=UP.u[k];if(u)gl.uniform4f(u.loc,v[0],v[1],v[2],v[3]);},m4=(k,m)=>{const u=UP.u[k];if(u)gl.uniformMatrix4fv(u.loc,false,m);};
-/* one part. it: its place and how it moves; old: the same a moment before; o.see glass or not, o.pad how far it may sway out of its box, o.scale */
-function draw(it,old,E,see){const p=it.p,o=UP.u,vis=E.vis&&it.key?E.vis.get(it.key):null,F=it.all?null:frustum(M4.mul(E.VP,it.M)),pad=it.pad||(it.how===3?.05:0),M=it.M,sc=it.scale||1;if(see&&!p.see)return 0;
-  /* the eye in the part's own frame */let ex=0,ey=0,ez=0;const le=E.e||E.le;if(le){const x=le[0]-M[12],y=le[1]-M[13],z=le[2]-M[14],q=1/(sc*sc);ex=(M[0]*x+M[1]*y+M[2]*z)*q;ey=(M[4]*x+M[5]*y+M[6]*z)*q;ez=(M[8]*x+M[9]*y+M[10]*z)*q;if(it.eye){ex=it.eye[0];ey=it.eye[1];ez=it.eye[2];}}const one=E.one;
-  let on=false,n=0,s=0,c=0;const flush=()=>{if(!c)return;if(!on){on=true;gl.bindVertexArray(p.vao);if(o.uBo)gl.uniform3f(o.uBo.loc,p.mn[0],p.mn[1],p.mn[2]);gl.uniform3f(o.uBs.loc,p.sz[0],p.sz[1],p.sz[2]);m4('uM',M);gl.uniform1i(o.uHow.loc,it.how);if(o.uItem)gl.uniform1i(o.uItem.loc,it.no);if(o.uRow)gl.uniform4i(o.uRow.loc,p.row,p.pie,0,0);
+/* one part. it: its place and how it moves; old: the same a moment before; see: its glass, or what is not glass; it.pad how far it may sway out of its box, it.scale */
+/* a tyre that turns is smeared while the shutter is open, and what is smeared over many dots need not be as fine as one */
+const blur=(it,E)=>{const w=GAME.car.wheels[it.w],a=Math.abs(w&&w.w||0)*(SET.shut||0)*w.R*.6,M=it.M,d=E.e?Math.hypot(E.e[0]-M[12],E.e[1]-M[13],E.e[2]-M[14]):1,n=a*E.k/Math.max(d,.3);return 1+.8*Math.min(1,Math.max(0,(n-6)/18));};
+const MANY=4096,RC=new Int32Array(MANY),RO_=new Int32Array(MANY);let MD=null;
+function draw(it,old,E,see){const p=it.p,o=UP.u;if(see&&!p.see)return 0;const M=it.M,sc=it.scale||1,pad=it.pad||(it.how===3?.05:0);
+  /* the eye (or, for the maps of the sun, the lens they are made for) in the part's own frame */let ex=0,ey=0,ez=0;const le=E.e||E.le;if(le){const x=le[0]-M[12],y=le[1]-M[13],z=le[2]-M[14],q=1/(sc*sc);ex=(M[0]*x+M[1]*y+M[2]*z)*q;ey=(M[4]*x+M[5]*y+M[6]*z)*q;ez=(M[8]*x+M[9]*y+M[10]*z)*q;if(it.eye){ex=it.eye[0];ey=it.eye[1];ez=it.eye[2];}}
+  /* where is it: outside the picture altogether, or wholly in it */
+  let F=null;if(!it.all){F=frustum(M4.mul(E.VP,M));const a=it.how===1?[Math.min(0,p.mn[0])*it.A[3]-.1,p.mn[1]-.03,p.mn[2]-.03]:it.how===2?[p.mn[0],-it.A[1]-.05,p.mn[2]]:p.mn,b=it.how===1?[Math.max(1,p.mx[0])*it.A[3]+.1,p.mx[1]+.03,p.mx[2]+.03]:it.how===2?[p.mx[0],.05,p.mx[2]]:p.mx;let all=true;
+    for(let i=0;i<6;i++){const f=F[i],u=Math.max(f[0]*a[0],f[0]*b[0])+Math.max(f[1]*a[1],f[1]*b[1])+Math.max(f[2]*a[2],f[2]*b[2])+f[3]+pad*1.7;if(u<0)return 0;if(Math.min(f[0]*a[0],f[0]*b[0])+Math.min(f[1]*a[1],f[1]*b[1])+Math.min(f[2]*a[2],f[2]*b[2])+f[3]-pad*1.7<0)all=false;}if(all||it.how===1||it.how===2)F=null;}
+  let on=false,n=0,s=0,c=0,m=0;const lay=()=>{on=true;gl.bindVertexArray(p.vao);if(o.uBo)gl.uniform3f(o.uBo.loc,p.mn[0],p.mn[1],p.mn[2]);gl.uniform3f(o.uBs.loc,p.sz[0],p.sz[1],p.sz[2]);m4('uM',M);gl.uniform1i(o.uHow.loc,it.how);if(o.uItem)gl.uniform1i(o.uItem.loc,it.no);if(o.uRow)gl.uniform4i(o.uRow.loc,p.row,p.pie,0,0);
       u4('uA',it.A);u4('uB',it.B);u4('uC',it.C);if(it.D)u4('uD',it.D);if(it.W)u4('uW',it.W);
-      if(o.uPrevM){const v=it.how===0||it.how===3?0:it.g===3?2:1;gl.uniform1i(o.uMove.loc,v);if(!v)m4('uPrevM',(old||it).M);}}
-    gl.drawElements(gl.TRIANGLES,c,gl.UNSIGNED_INT,s*4);S.draws++;n+=c/3;c=0;};
-  const all=it.all;
-  let ch=one||p.ch;if(E.e&&ch.length>8){/* the nearest pieces first */for(const q of ch)q.d=(q.mn[0]+q.mx[0]-2*ex)**2+(q.mn[1]+q.mx[1]-2*ey)**2+(q.mn[2]+q.mx[2]-2*ez)**2;ch=ch.slice().sort((a,b)=>a.d-b.d);}
-  for(const q of ch){if(!see!==!q.see)continue;let mn=q.mn,mx=q.mx;
-    if(!all){if(it.how===1){mn=[Math.min(0,mn[0])*it.A[3]-.1,mn[1]-.03,mn[2]-.03];mx=[Math.max(1,mx[0])*it.A[3]+.1,mx[1]+.03,mx[2]+.03];}else if(it.how===2){mn=[mn[0],-it.A[1]-.05,mn[2]];mx=[mx[0],.05,mx[2]];}else if(pad){mn=[mn[0]-pad,mn[1]-pad,mn[2]-pad];mx=[mx[0]+pad,mx[1]+pad,mx[2]+pad];}
-      if(!boxVisible(F,mn,mx))continue;}
-    let cell,far=0;if(le){const x=ex<mn[0]?mn[0]-ex:ex>mx[0]?ex-mx[0]:0,y=ey<mn[1]?mn[1]-ey:ey>mx[1]?ey-mx[1]:0,z=ez<mn[2]?mn[2]-ez:ez>mx[2]?ez-mx[2]:0;far=Math.hypot(x,y,z);}cell=E.e?E.f*(it.f||1)*far/E.k:Math.max(E.f*(it.f||1)*S.shadeFine/(E.k*sc),E.min||0,far*.005);
-    let l=0;const last=p.lod.length;while(l<last&&p.lod[l]<=cell)l++;
-    if(E.ids){/* (one number for each) */flush();l=Math.min(last,Math.max(l,E.lv));if(!q.r[l*2+1])continue;E.ids.push([it.key,q.i,p.ch.length]);const i=E.ids.length;s=q.r[l*2];c=q.r[l*2+1];gl.uniform4f(o.uId.loc,(i&255)/255,(i>>8&255)/255,(i>>16&255)/255,1);flush();continue;}
-    if(vis&&!see){const v=vis[q.i];if(v===0){if(E.shade)continue;l=last;}else if(v>0){const m=(it.how===3?2.5:it.w!==undefined?2:1)*S.most*v*(E.shade?E.area/(cell*cell):E.area);if(l<last&&q.r[l*2+1]>3*Math.max(m,60))l++;}}
-    const f=q.r[l*2],k=q.r[l*2+1];if(!k)continue;if(c&&f===s+c)c+=k;else{flush();s=f;c=k;}}
-  flush();return n;}
+      if(o.uPrevM){const v=it.how===0||it.how===3?0:it.g===3?2:1;gl.uniform1i(o.uMove.loc,v);if(!v)m4('uPrevM',(old||it).M);}},
+    flush=()=>{if(!c)return;if(m===MANY)send();RC[m]=c;RO_[m++]=s*4;n+=c/3;c=0;},send=()=>{if(!m)return;if(!on)lay();/* (all of a part's pieces with one word to the card) */if(MD)MD.multiDrawElementsWEBGL(gl.TRIANGLES,RC,0,gl.UNSIGNED_INT,RO_,0,m);else for(let i=0;i<m;i++)gl.drawElements(gl.TRIANGLES,RC[i],gl.UNSIGNED_INT,RO_[i]);S.draws++;m=0;};
+  /* (the truck for the lens a step finer than S.fine asks: at its full width the lips of two sheets that lie on each other come apart by a dot, and there is a dashed line) */
+  const fine=E.f*(it.f||1)*(it.how===3&&!E.ids?blur(it,E):1)*(E.tidy&&it.g!==3&&it.no!==undefined?.75:1),cellOf=far=>E.e?fine*far/E.k:Math.max(fine*S.shadeFine/(E.k*sc),E.min||0,far*.005),away=(x0,y0,z0,x1,y1,z1)=>{const x=ex<x0?x0-ex:ex>x1?ex-x1:0,y=ey<y0?y0-ey:ey>y1?ey-y1:0,z=ez<z0?z0-ez:ez>z1?ez-z1:0;return Math.sqrt(x*x+y*y+z*z);};
+  if(E.ids){/* (the whole part at once: every corner knows its piece) */const cell=Math.max(E.least,cellOf(away(p.mn[0],p.mn[1],p.mn[2],p.mx[0],p.mx[1],p.mx[2])));let l=0;while(l<p.lod.length&&p.lod[l]<=cell)l++;s=p.whole[l*2];c=p.whole[l*2+1];if(!c)return 0;E.ids.push({it,l,base:E.next});gl.uniform1i(o.uFirst.loc,E.next);E.next+=p.N;flush();send();return n;}
+  const V=E.vis&&it.key?E.vis.get(it.key):null,q=E.bare&&p.bare||p,BX=q.BX,rg=q.rg,NL=q.NL,lod=q.lod,last=NL-1,one=see&&E.one!==undefined&&E.one!==null,i0=one?E.one:see?p.nb:0,i1=one?i0+1:see?p.N:q.nb,rot=it.rot!==undefined&&p.way,truck=it.no!==undefined&&it.g!==3;let tx=ex,ty=ey,tz=ez;if(rot&&!E.e){const d=E.dir;if(d){tx=(M[0]*d[0]+M[1]*d[1]+M[2]*d[2])*99;ty=(M[4]*d[0]+M[5]*d[1]+M[6]*d[2])*99;tz=(M[8]*d[0]+M[9]*d[1]+M[10]*d[2])*99;}}
+  for(let i=i0;i<i1;i++){const v=V&&q===p?V[i]:-1;if(v===-2&&!see){if(!(E.shade&&E.broad))continue;}
+    const b=i*6;let x0=BX[b],y0=BX[b+1],z0=BX[b+2],x1=BX[b+3],y1=BX[b+4],z1=BX[b+5];if(pad){x0-=pad;y0-=pad;z0-=pad;x1+=pad;y1+=pad;z1+=pad;}
+    if(F){let k=0;for(;k<6;k++){const f=F[k];if((f[0]>0?x1:x0)*f[0]+(f[1]>0?y1:y0)*f[1]+(f[2]>0?z1:z0)*f[2]+f[3]<0)break;}if(k<6)continue;}
+    else if(it.how===1){x0=Math.min(0,x0)*it.A[3]-.1;x1=Math.max(1,x1)*it.A[3]+.1;}else if(it.how===2){y0=-it.A[1]-.05;y1=.05;}
+    /* (of what turns with a wheel, the pieces that look straight away) */if(rot&&!see&&q===p&&(E.e||E.dir)){const d=DIRS[p.way[i]],x=tx-(x0+x1)*.5,y=ty-(y0+y1)*.5,z=tz-(z0+z1)*.5;if(d[0]*x+d[1]*y+d[2]*z<-.88*Math.sqrt(x*x+y*y+z*z))continue;}
+    let cell=cellOf(le?away(x0,y0,z0,x1,y1,z1):0),l=0;if(V&&!see&&v<=0&&v!==-1){if(truck){if(!E.tidy)cell=v===-.75?cell*2:E.shade?Math.max(cell,.03):cell*4;}else{if(E.shade)continue;cell=1e9;}}while(l<last&&lod[l]<=cell)l++;
+    const a=(i*NL+l)*2,k=rg[a+1];if(!k)continue;if(V&&!see&&v>0){const m=(it.how===3?2.5:it.w!==undefined?2:1)*S.most*v*(E.shade?E.area/(cell*cell):E.area);if(l<last&&k>9*Math.max(m,60)&&rg[a+3]){l++;const f=rg[a+2],j=rg[a+3];if(c&&f===s+c)c+=j;else{flush();s=f;c=j;}continue;}}
+    const f=rg[a];if(c&&f===s+c)c+=k;else{flush();s=f;c=k;}}
+  flush();send();return n;}
 /* ---------- what can be seen at all ----------
-   Once for a picture, with its first sub picture, every piece is drawn with its own number instead of its paint, from the lens and from the sun. A piece nobody sees is then drawn with a handful of
-   triangles (should the smear or the width of the lens bring it out after all, it is there) and goes into no shadow map; one of which a few dots are seen gets no more triangles than they can show */
-const VIS={eye:new Map(),sun:new Map(),mir:new Map(),ea:1,sa:1,ma:1,T:null},NUM=1024;
-function number(VP,e,k,w,h,to,all){const T=VIS.T||(VIS.T=(()=>{const c=G.texture(NUM,NUM,'rgba8',{filter:'nearest'}),d=G.texture(NUM,NUM,'depth32f',{filter:'nearest'});return {f:G.target([c],d),px:new Uint8Array(NUM*NUM*4)};})()),E={VP,e,k,f:1,ids:[],lv:3};
+   Once for a picture, with its first sub picture, every piece is drawn with its own number instead of its paint, from the lens, from the sun and from under the water. Of the truck a piece that is not
+   seen, and nothing near it either, is not drawn at all; one that is not seen beside others that are is as fine as they are for the lens (or there would be holes and notches where the two meet: along the edge of a plate, in the rim of an arch), and half or a quarter as fine
+   for the sun and under the water. Of the plants, what is not seen gets a handful of triangles and goes into no shadow map. What turns with a wheel comes round while the shutter is open: there all counts that the turning brings
+   to where something is seen */
+const VIS={eye:new Map(),sun:new Map(),mir:new Map(),ea:1,sa:1,ma:1,T:null},NUM=1024,GR=[40,22,20],GC=.16;
+function number(VP,e,k,w,h,to,all,dir){const T=VIS.T||(VIS.T=(()=>{const c=G.texture(NUM,NUM,'rgba8',{filter:'nearest'}),d=G.texture(NUM,NUM,'depth32f',{filter:'nearest'});return {f:G.target([c],d),px:new Uint8Array(NUM*NUM*4)};})()),E={VP,e,k,f:2.2,ids:[],next:1,least:.0085,dir};
   G.bind(T.f);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  UP=G.use(P.I);G.uni(P.I,'uVP',VP);G.tex(P.I,{uMat:matT,uPie:pieT});last.p=null;if(now)for(const i of now.L)draw(i,null,E,0);if(all){E.lv=2;plantDraw(E);}gl.bindVertexArray(null);
-  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,T.px);const n=new Uint32Array(E.ids.length+1),q=T.px;for(let i=w*h*4-4;i>=0;i-=4)n[q[i]|q[i+1]<<8|q[i+2]<<16]++;
-  to.clear();E.ids.forEach(([key,i,N],j)=>{let a=to.get(key);if(!a)to.set(key,a=new Float32Array(N).fill(-1));a[i]=n[j+1];});}
-function see(){const s=R.sub;if(!s){VIS.eye.clear();VIS.sun.clear();return;}if(s.i)return;const U=R.U,w=Math.min(NUM,R.W),h=Math.min(NUM,Math.round(w*R.H/R.W)),E=eyeOf(U,h);number(U.uVP,U.uCam,E.k,w,h,VIS.eye,true);VIS.ea=(R.W/w)**2;
-  if(now&&U.uCSMOn){const d=U.uSunDir,f=S.floor,c=[f[0],f[1]-.2,f[2]],r=3.7,x=un(cross(Math.abs(d[1])>.97?[1,0,0]:[0,1,0],d)),y=cross(d,x),M=new Float32Array(16);[[x,1/r],[y,1/r],[d,-1/12]].forEach(([a,k],j)=>{for(let i=0;i<3;i++)M[i*4+j]=a[i]*k;M[12+j]=-dot(a,c)*k;});M[15]=1;number(M,null,NUM/2/r,NUM,NUM,VIS.sun,false);VIS.sa=(2*r/NUM)**2;}else VIS.sun.clear();}
+  UP=G.use(P.I);G.uni(P.I,'uVP',VP);G.tex(P.I,{uMat:matT,uPie:pieT});last.p=null;if(now)for(const i of now.L)draw(i,null,E,0);const mine=E.ids.length;if(all){E.least=.014;plantDraw(E);}gl.bindVertexArray(null);
+  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,T.px);const n=new Uint32Array(E.next+1),q=new Uint32Array(T.px.buffer,0,w*h);for(let i=0;i<w*h;i++)n[q[i]&0xffffff]++;to.clear();
+  const [gx,gy,gz]=GR,A=new Uint8Array(gx*gy*gz),L=[];E.ids.forEach(({it,l,base},j)=>{const p=it.p,V=new Float32Array(p.N);to.set(it.key,V);for(let i=0;i<p.nb;i++)V[i]=p.rg[(i*p.NL+l)*2+1]?n[base+i]:-1;if(j>=mine)return;
+    if(it.rot!==undefined&&p.ring){/* where it is seen, a slice of the round each, and how far it turns */const seen=new Uint8Array(p.rings*ROUND);for(let i=0;i<p.nb;i++)if(V[i]>0)seen[p.ring[i]*ROUND+p.arc[i]]=1;const a=it.rot*(GAME.car.wheels[it.w].w||0)*(SET.shut||0)/(2*Math.PI)*ROUND,lo=Math.floor(Math.min(a,0))-1,hi=Math.ceil(Math.max(a,0))+1;
+      for(let i=0;i<p.nb;i++){let y=0;for(let k=lo;k<=hi&&k<lo+ROUND&&!y;k++)y=seen[p.ring[i]*ROUND+((p.arc[i]+k)%ROUND+ROUND)%ROUND];V[i]=y?-1:0;}return;}
+    /* which small cube round the truck each piece lies in */const m=M4.mul(S.trk,it.M),C=new Int32Array(p.nb),b=p.BX;for(let i=0;i<p.nb;i++){const x=(b[i*6]+b[i*6+3])/2,y=(b[i*6+1]+b[i*6+4])/2,z=(b[i*6+2]+b[i*6+5])/2,f=(k,g,o)=>Math.max(1,Math.min(g-2,((m[k]*x+m[k+4]*y+m[k+8]*z+m[k+12]+o)/GC)|0));C[i]=(f(0,gx,3.2)*gy+f(1,gy,.5))*gz+f(2,gz,1.6);if(V[i]>0)A[C[i]]=2;}
+    let d=null;if(p.way){d=e?un([0,1,2].map(k=>{const v=[e[0]-it.M[12],e[1]-it.M[13],e[2]-it.M[14]];return it.M[k*4]*v[0]+it.M[k*4+1]*v[1]+it.M[k*4+2]*v[2];})):un([0,1,2].map(k=>it.M[k*4]*dir[0]+it.M[k*4+1]*dir[1]+it.M[k*4+2]*dir[2]));}L.push([p,V,C,d,it]);});
+  for(let i=0;i<A.length;i++)if(A[i]===2)for(const a of [-gy*gz,0,gy*gz])for(const b of [-gz,0,gz])for(const c of [-1,0,1])if(!A[i+a+b+c])A[i+a+b+c]=1;
+  for(const [p,V,C,d,it] of L)for(let i=0;i<p.nb;i++)if(V[i]<=0){const a=A[C[i]];V[i]=!a?-2:a===2&&(!d||V[i]<0||dot(DIRS[p.way[i]],d)>-.1)?-.75:0;}}
+function see(){const s=R.sub;if(!s||s.n<4){/* (a look for the eye alone costs less than finding out what is seen in it) */VIS.eye.clear();VIS.sun.clear();return;}if(s.i)return;const U=R.U,w=Math.min(NUM,R.W),h=Math.min(NUM,Math.round(w*R.H/R.W)),E=eyeOf(U,h);number(U.uVP,U.uCam,E.k,w,h,VIS.eye,true);VIS.ea=(R.W/w)**2;
+  if(now&&U.uCSMOn){const d=U.uSunDir,f=S.floor,c=[f[0],f[1]-.2,f[2]],r=3.7,x=un(cross(Math.abs(d[1])>.97?[1,0,0]:[0,1,0],d)),y=cross(d,x),M=new Float32Array(16);[[x,1/r],[y,1/r],[d,-1/12]].forEach(([a,k],j)=>{for(let i=0;i<3;i++)M[i*4+j]=a[i]*k;M[12+j]=-dot(a,c)*k;});M[15]=1;number(M,null,NUM/2/r,NUM,NUM,VIS.sun,false,d);VIS.sa=(2*r/NUM)**2;}else VIS.sun.clear();}
 /* ---------- what every paint program needs ---------- */
 function use(Pq,U,texs,g){const t=GAME.car;UP=G.use(Pq);G.set(Pq,U);G.tex(Pq,texs);G.tex(Pq,{uMat:matT,uPie:pieT});G.uni(Pq,'uGlowK',LOOK.glow);G.uni(Pq,'uDrawFar',worldFar());const u=UP.u;m4('uTrk',S.trk||M4_ID);m4('uPrevT',(old||now||{M:M4_ID}).M);if(u.uGrp)gl.uniform1i(u.uGrp.loc,g);
   const am=S.amb;if(u.uAmbM)gl.uniform4f(u.uAmbM.loc,am[0],am[1],0,0);u4('uSalt',[S.dust,S.drops,S.wiped,0]);u4('uSalt0',[S.dust,S.drops,S.wiped,0]);if(u.uFloor)gl.uniform4fv(u.uFloor.loc,S.floor);if(u.uDice){const i=R.sub?R.sub.i:0,d=k=>((i+.5)*k%1-.5)*.24;gl.uniform3f(u.uDice.loc,d(.8191725),d(.6710436),d(.5497005));}
@@ -227,28 +260,29 @@ function truck(E,see,depth,big){if(!now)return 0;let n=0;const tell=depth?null:t
 function teller(){const u=UP.u,t=GAME.car,L=litOf(UP).u;let g=-1,w=-1,un=-1;return it=>{if(it.g!==g){g=it.g;gl.uniform1i(u.uGrp.loc,g);}if(it.w!==undefined&&it.w!==w){w=it.w;mlTreadBind(t,now.w[w].w,L);TRUCKS.bind(t,L);}else if(it.w===undefined&&w!==-1){w=-1;TRUCKS.bind(t,L);}
   const x=it.in?2:it.un||it.wh?1:0;if(x!==un){un=x;u4('uSalt',[S.dust*(x===1?.8:1),S.drops,S.wiped,x>1?-1:x?.20:0]);}};}
 /* all that is glass, piece by piece: the farthest first, and of each the face that looks away before the one that looks at us. So what is seen through two panes has the dust, the tint and the shine of both */
-function panes(E){const L=[],e=E.e,tell=teller();for(const it of now.L)if(it.p.see)for(const q of it.p.ch)if(q.see){const c=at(it.M,q.m),d=sub(c,e),M=it.M,o=q.out;/* (all that looks away from the lens, on the truck's far side, lies behind all that looks at it) */L.push([len(d)+(d[0]*(M[0]*o[0]+M[4]*o[1]+M[8]*o[2])+d[1]*(M[1]*o[0]+M[5]*o[1]+M[9]*o[2])+d[2]*(M[2]*o[0]+M[6]*o[1]+M[10]*o[2])>0?100:0),it,[q]]);}
+function panes(E){const L=[],e=E.e,tell=teller();for(const it of now.L)if(it.p.see)for(const q of it.p.ch){const c=at(it.M,q.m),d=sub(c,e),M=it.M,o=q.out;/* (all that looks away from the lens, on the truck's far side, lies behind all that looks at it) */L.push([len(d)+(d[0]*(M[0]*o[0]+M[4]*o[1]+M[8]*o[2])+d[1]*(M[1]*o[0]+M[5]*o[1]+M[9]*o[2])+d[2]*(M[2]*o[0]+M[6]*o[1]+M[10]*o[2])>0?100:0),it,q.i]);}
   L.sort((a,b)=>b[0]-a[0]);let n=0;for(const [,it,q] of L){tell(it);E.one=q;for(const f of [gl.FRONT,gl.BACK]){gl.cullFace(f);n+=draw(it,old&&old.L[it.no],E,1);}}E.one=null;return n;}
 /* ---------- the truck in the picture: first what is where, then every dot painted once (film.glsl, //@GEO) ---------- */
-const DF={t:[],f:null,d:null,it:null,D:new Float32Array(128*8*4)};
-/* the sheets the first step writes on, empty; Pq: with which program */
-function sheets(R,U,Pq){if(DF.d!==R.dT){for(const x of DF.t)G.del(x);if(DF.f)G.delTarget(DF.f);DF.t=[0,1,2].map(()=>G.texture(R.dT.w,R.dT.h,'rgba32f',{filter:'nearest'}));DF.f=G.target(DF.t,R.dT);DF.d=R.dT;}
+const sheet0=()=>({t:[],f:null,d:null,it:null,pt:null}),DA=sheet0(),DB=sheet0(),ROWS=new Float32Array(128*8*4);let DF=DA;
+/* the sheets the first step writes on, empty; Pq: with which program. O: where it is painted: D its sheets, z its depth, back() the canvas itself again, cut what of it is wanted (its lowest rows) or null */
+const PICT=R=>({D:DA,z:R.dT,back:()=>G.bind(R.mainFB),cut:null});
+function sheets(U,Pq,O){DF=O.D;if(DF.d!==O.z.t){for(const x of DF.t)G.del(x);if(DF.f)G.delTarget(DF.f);DF.t=[0,1,2].map(()=>G.texture(O.z.w,O.z.h,'rgba32f',{filter:'nearest'}));DF.f=G.target(DF.t,O.z);DF.d=O.z.t;}
   G.bind(DF.f);gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.disable(gl.BLEND);gl.depthMask(true);UP=G.use(Pq);G.uni(Pq,'uVP',U.uVP);G.tex(Pq,{uMat:matT,uPie:pieT});}
 /* a row of numbers for each piece, eight times four */
 function table(o,n){if(!o||o.h<n){if(o)G.del(o);return G.texture(8,Math.max(128,1<<Math.ceil(Math.log2(n))),'rgba32f',{filter:'nearest'});}return o;}
 const fill=(o,n,D)=>{gl.activeTexture(gl.TEXTURE0+15);gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,8,n,gl.RGBA,gl.FLOAT,D);gl.bindTexture(gl.TEXTURE_2D,null);};
 /* the second step: over the whole picture or a part of it, no depth */
 const flat=(Pq,U,texs,g,E,it)=>{use(Pq,U,texs,g);G.tex(Pq,{uG0:DF.t[0],uG1:DF.t[1],uG2:DF.t[2],uIt:it});gl.uniform1f(UP.u.uFloorPx.loc,1/E.k);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.bindVertexArray(G.empty);};
-function dots(R,U,texs,E){sheets(R,U,P.S);const n=truck(E,0,true);gl.bindVertexArray(null);G.bind(R.mainFB);
+function dots(O,U,texs,E){sheets(U,P.S,O);const n=truck(E,0,true);gl.bindVertexArray(null);O.back();
   /* a row for each piece: its turn, how it moved, what it is, on which wheel; and where it was a moment before */
-  const D=DF.D;D.fill(0);if(now.L.length>128)throw Error('too many pieces');now.L.forEach((q,i)=>{const M=q.M,o=(old&&old.L[i]||q).M,a=i*32;D.set([M[0],M[1],M[2],q.how===0||q.how===3?0:1,M[4],M[5],M[6],q.g===2?2:q.in?4:q.un||q.wh?3:1,M[8],M[9],M[10],q.w===undefined?-1:q.w,o[0],o[4],o[8],o[12],o[1],o[5],o[9],o[13],o[2],o[6],o[10],o[14]],a);});
-  DF.it=table(DF.it,128);fill(DF.it,128,D);flat(P.X,U,texs,1,E,DF.it);const u=UP.u,L=litOf(UP).u,t=GAME.car,W=R.dT.w,H=R.dT.h;gl.enable(gl.SCISSOR_TEST);
+  const D=ROWS;D.fill(0);if(now.L.length>128)throw Error('too many pieces');now.L.forEach((q,i)=>{const M=q.M,o=(old&&old.L[i]||q).M,a=i*32;D.set([M[0],M[1],M[2],q.how===0||q.how===3?0:1,M[4],M[5],M[6],q.g===2?2:q.in?4:q.un||q.wh?3:1,M[8],M[9],M[10],q.w===undefined?-1:q.w,o[0],o[4],o[8],o[12],o[1],o[5],o[9],o[13],o[2],o[6],o[10],o[14]],a);});
+  DF.it=table(DF.it,128);fill(DF.it,128,D);flat(P.X,U,texs,1,E,DF.it);const u=UP.u,L=litOf(UP).u,t=GAME.car,W=O.z.w,H=O.cut||O.z.h;gl.enable(gl.SCISSOR_TEST);
   /* the truck, then wheel by wheel (each has its own mud), only where it can be */
-  for(let w=-1;w<4;w++){const r=w<0?box(U.uVP,at(now.M,[.1,1.1,0]),2.75,W,H):box(U.uVP,now.w[w].T.length?at(M4.mul(now.M,now.w[w].T),[0,0,0]):null,.62,W,H);if(!r)continue;gl.scissor(...r);gl.uniform1i(u.uWheel.loc,w);if(w>=0)mlTreadBind(t,now.w[w].w,L);TRUCKS.bind(t,L);gl.drawArrays(gl.TRIANGLES,0,3);}
-  gl.disable(gl.SCISSOR_TEST);gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);return n;}
+  for(let w=-1;w<4;w++){const r=w<0?box(U.uVP,at(now.M,[.1,1.1,0]),2.75,W,O.z.h):box(U.uVP,now.w[w].T.length?at(M4.mul(now.M,now.w[w].T),[0,0,0]):null,.62,W,O.z.h);if(!r)continue;r[3]=Math.min(r[3],H-r[1]);if(r[3]<=0)continue;gl.scissor(...r);gl.uniform1i(u.uWheel.loc,w);if(w>=0)mlTreadBind(t,now.w[w].w,L);TRUCKS.bind(t,L);gl.drawArrays(gl.TRIANGLES,0,3);}
+  if(O.cut)gl.scissor(0,0,W,H);else gl.disable(gl.SCISSOR_TEST);gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);return n;}
 /* the plants the same way (a reed bed has many more blades than the picture has dots), one set of pictures after the other */
-function greens(R,U,texs,E){const L=PL.L,N=L.length,sets=[];if(!DF.P||DF.P.length<N*32)DF.P=new Float32Array(Math.max(128,1<<Math.ceil(Math.log2(N)))*32);const D=DF.P;L.forEach((q,i)=>{const M=q.M,a=i*32;let k=sets.indexOf(q.p.pic);if(k<0)k=sets.push(q.p.pic)-1;q.no=i;D.set([M[0],M[1],M[2],2,M[4],M[5],M[6],5,M[8],M[9],M[10],k,q.lit??1,q.up||0],a);});
-  sheets(R,U,P.L);last.p=null;const n=plantDraw(E);gl.bindVertexArray(null);G.bind(R.mainFB);DF.pt=table(DF.pt,N);fill(DF.pt,N,D);flat(P.Y,U,texs,3,E,DF.pt);
+function greens(O,U,texs,E){const L=PL.L,N=L.length,sets=[];if(!DA.P||DA.P.length<N*32)DA.P=new Float32Array(Math.max(128,1<<Math.ceil(Math.log2(N)))*32);const D=DA.P;L.forEach((q,i)=>{const M=q.M,a=i*32;let k=sets.indexOf(q.p.pic);if(k<0)k=sets.push(q.p.pic)-1;q.no=i;D.set([M[0],M[1],M[2],2,M[4],M[5],M[6],5,M[8],M[9],M[10],k,q.lit??1,q.up||0],a);});
+  sheets(U,P.L,O);last.p=null;const n=plantDraw(E);gl.bindVertexArray(null);O.back();DF.pt=table(DF.pt,N);fill(DF.pt,N,D);flat(P.Y,U,texs,3,E,DF.pt);
   sets.forEach((p,k)=>{if(p)G.tex(P.Y,{uPic:p});gl.uniform1i(UP.u.uWheel.loc,k);gl.drawArrays(gl.TRIANGLES,0,3);});gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);return n;}
 /* the dots a ball may cover (left, bottom, width, height), or null */
 function box(VP,c,r,W,H){let x0=1,x1=-1,y0=1,y1=-1;for(let i=0;i<8;i++){const p=[c[0]+(i&1?r:-r),c[1]+(i&2?r:-r),c[2]+(i&4?r:-r)],w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];if(w<.05)return [0,0,W,H];const x=(VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12])/w,y=(VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13])/w;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
@@ -337,14 +371,14 @@ const it={
   prepare(){S.tris=S.shade=S.draws=0;if(off()){now=old=null;PL.L.length=0;return;}if(landSeen!==P_LAND){landSeen=P_LAND;if(made!==key())programs();}lay();
     /* (a shadow map need not be finer than the picture can show from where the lens is) */{const U=R.U,m=S.floor||[0,0,0],d=Math.max(.25,Math.hypot(U.uCam[0]-m[0],U.uCam[1]-m[1],U.uCam[2]-m[2])-2.5);S.least=1.3*S.fine*d/eyeOf(U,R.H||U.uRes[1]).k;}plants();see();},
   /* into every map of the sun and of the lamps; the truck not into its own lamps' */
-  shadow(R,Pd,VP,kind,k){if(off())return;UP=G.use(P.D);G.uni(P.D,'uVP',VP);G.tex(P.D,{uMat:matT,uPie:pieT});gl.disable(gl.CULL_FACE);const E=sunOf(VP,kind==='hl'?R.Q.hl:R.Q.csm||1024);E.shade=1;E.le=R.U.uCam;const true_=typeof LIGHT!=='undefined'&&LIGHT.film,close=true_&&R.Q.csm===LIGHT.near;if(kind!=='hl'){E.vis=VIS.sun;E.area=VIS.sa;}if(kind==='hl'){E.e=R.hlPos;E.k=R.Q.hl*.5;}last.p=null;
-    /* (with the light half's close map round the truck, the game's own three only show its shadow where that one ends: a coarse truck will do) */const f=E.f;if(true_&&!close&&kind!=='hl')E.f=Math.max(f,.031*E.k/S.shadeFine);
-    if(kind!=='hl'){S.shade+=truck(E,0,true);/* tinted glass keeps back a third of the sun: it stands in its way in a third of the sub pictures */if(R.sub&&R.sub.n>3&&(R.sub.i*.61803398875+.2)%1<.32)S.shade+=truck(E,1,true);}E.f=f;
+  shadow(R,Pd,VP,kind,k){if(off()||CARHOOK.skip0&&(kind==='hl'||k===0)/* (the renderer goes round twice; the second time these go nowhere) */)return;UP=G.use(P.D);G.uni(P.D,'uVP',VP);G.tex(P.D,{uMat:matT,uPie:pieT});gl.disable(gl.CULL_FACE);const E=sunOf(VP,kind==='hl'?R.Q.hl:R.Q.csm||1024);E.shade=1;E.dir=R.U.uSunDir;E.broad=R.U.uSunSoft>.02;E.le=R.U.uCam;const true_=typeof LIGHT!=='undefined'&&LIGHT.film,close=true_&&LIGHT.closing;if(kind!=='hl'){E.vis=VIS.sun;E.area=VIS.sa;}if(kind==='hl'){E.e=R.hlPos;E.k=R.Q.hl*.5;}last.p=null;
+    /* (with the light half's close map round the truck, the game's own three only show its shadow where that one ends: a coarse truck will do) */const f=E.f;if(true_&&!close&&kind!=='hl'&&LIGHT.covers(R)){E.f=Math.max(f,.051*E.k/S.shadeFine);E.bare=1;E.vis=null;}
+    if(kind!=='hl'){S.shade+=truck(E,0,true,E.bare?HID:null);/* tinted glass keeps back a third of the sun: it stands in its way in a third of the sub pictures */if(R.sub&&R.sub.n>3&&(R.sub.i*.61803398875+.2)%1<.32)S.shade+=truck(E,1,true);}E.f=f;/* (of the plants, too, the two far maps show no more than the outside: their dots are as wide as a leaf, and the sun's width makes it soft) */E.bare=+(true_&&!close&&k>0);if(kind!=='hl')E.vis=VIS.sun;
     /* (the sand asks these maps a little above itself and three centimetres nearer to the sun, or it would be speckled by its own coarse stand-in. A shell is smaller than that and would have no shadow at all: what lies on the sand is moved by the same, and its own faces ask from as much further out) */if(kind!=='hl')E.lift=!true_&&k!==undefined?.02+.03*k*k:close?2.1/E.k+.0004:2.2/E.k;S.shade+=plantDraw(E);gl.bindVertexArray(null);G.use(Pd);},
   /* and into the small pictures that say what stands in the way of the sky (src/light.js): as coarse as they are */
-  sky(R,VP,what,near){/* near: how wide a dot is, when they are drawn only round what the lens is close to: there nothing is left out */if(off()||what==='truck'&&!now)return;UP=G.use(P.D);G.uni(P.D,'uVP',VP);G.tex(P.D,{uMat:matT,uPie:pieT});gl.disable(gl.CULL_FACE);const E=sunOf(VP,R.Q.csm);E.shade=1;E.wide=1;E.min=0;E.f=(near?near*S.skyFine:what==='truck'?.071:.131)*E.k/S.shadeFine;last.p=null;
+  sky(R,VP,what,near){/* near: how wide a dot is, when they are drawn only round what the lens is close to: there nothing is left out */if(off()||what==='truck'&&!now)return;UP=G.use(P.D);G.uni(P.D,'uVP',VP);G.tex(P.D,{uMat:matT,uPie:pieT});gl.disable(gl.CULL_FACE);const E=sunOf(VP,R.Q.csm);E.shade=1;E.wide=1;E.bare=1;E.min=0;E.f=(near?near*S.skyFine:what==='truck'?.081:.131)*E.k/S.shadeFine;last.p=null;
     S.open[what==='truck'?0:1]+=what==='truck'?truck(E,0,true,near?null:HID):plantDraw(E);gl.bindVertexArray(null);G.use(R.P.depth);},
-  opaque(R,U,texs){if(off())return;const E=eyeOf(U,U.uRes[1]);E.vis=VIS.eye;E.area=VIS.ea;gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);last.p=null;if(now){if(S.dots)S.tris+=dots(R,U,texs,E);else{use(P.T,U,texs,1);S.tris+=truck(E,0,false);}}if(PL.L.length){if(S.dots&&P.Y)S.tris+=greens(R,U,texs,E);else{use(P.Q,U,texs,3);S.tris+=plantDraw(E);}}gl.bindVertexArray(null);},
+  opaque(R,U,texs){if(off())return;const E=eyeOf(U,U.uRes[1]);E.vis=VIS.eye;E.area=VIS.ea;E.tidy=1;gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);last.p=null;if(now){if(S.dots)S.tris+=dots(PICT(R),U,texs,E);else{use(P.T,U,texs,1);S.tris+=truck(E,0,false);}}if(PL.L.length){if(S.dots&&P.Y)S.tris+=greens(PICT(R),U,texs,E);else{use(P.Q,U,texs,3);S.tris+=plantDraw(E);}}gl.bindVertexArray(null);},
   /* the panes and the lamps' glasses, after all that stands behind them; the picture's own distances stay */
   glass(R,U,texs){if(off()||!now)return;use(P.G,U,texs,1);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.enable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.CULL_FACE);const E=eyeOf(U,U.uRes[1]);
     S.tris+=panes(E);gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.bindVertexArray(null);}};
@@ -354,16 +388,16 @@ function mirror(R,U,texs){if(off())return;const E=eyeOf(U,U.uRes[1]);E.f*=2;cons
   if(s&&s.n>3){if(!s.i){const f=gl.getParameter(gl.FRAMEBUFFER_BINDING),v=gl.getParameter(gl.VIEWPORT),w=Math.min(NUM,U.uRes[0]),h=Math.min(NUM,Math.round(w*U.uRes[1]/U.uRes[0]));gl.disable(gl.SCISSOR_TEST);number(U.uVP,U.uCam,E.k*h/U.uRes[1],w,h,VIS.mir,true);VIS.ma=(U.uRes[0]/w)**2;
       G.bind(null);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(...v);gl.enable(gl.SCISSOR_TEST);gl.depthFunc(gl.LEQUAL);}E.vis=VIS.mir;E.area=VIS.ma;}
   gl.disable(gl.CULL_FACE);last.p=null;
-  /* (first what is where, a breath further off, then the paint: only what is seen is painted, and once) */
-  if(now||PL.L.length){UP=G.use(P.D);G.uni(P.D,'uVP',U.uVP);G.tex(P.D,{uMat:matT,uPie:pieT});gl.colorMask(false,false,false,false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,4);if(now)truck(E,0,true);if(PL.L.length)plantDraw(E);gl.disable(gl.POLYGON_OFFSET_FILL);gl.colorMask(true,true,true,true);last.p=null;}
-  if(now){use(P.T,U,texs,1);S.tris+=truck(E,0,false);/* its panes are dark there */use(P.G,U,texs,1);truck(E,1,false);}if(PL.L.length){use(P.Q,U,texs,3);S.tris+=plantDraw(E);}gl.bindVertexArray(null);}
+  /* (the same two steps as for the picture itself, on sheets of its own) */
+  const fb=gl.getParameter(gl.FRAMEBUFFER_BINDING),box=gl.getParameter(gl.SCISSOR_BOX),z=gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME),[w,h]=U.uRes,O={D:DB,z:{t:z,target:gl.TEXTURE_2D,w,h},back:()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w,h);},cut:Math.min(h,box[1]+box[3])};
+  if(now){S.tris+=dots(O,U,texs,E);/* its panes are dark there */use(P.G,U,texs,1);truck(E,1,false);}if(PL.L.length){if(P.Y)S.tris+=greens(O,U,texs,E);else{use(P.Q,U,texs,3);S.tris+=plantDraw(E);}}gl.bindVertexArray(null);}
 function hook(){/* (first of all: the game's own palms, reeds and stakes ask what stands here before they are laid out) */if(!R.extra.includes(it))R.extra.unshift(it);}
 /* the game asks here whether to leave its own out */
 const palm=i=>PL.palm.has(i),reed=i=>PL.reed.has(i),torch=f=>!!(PL.flare&&PL.flare.has(f));
 /* for the tests: every eye against the length it was made for, the truck in any pose */
-const info=()=>({ready:S.ready,ms:S.ms,missing:S.missing,files:Object.fromEntries(Object.entries(S.F).map(([k,f])=>[k,Object.fromEntries(Object.entries(f.part).map(([n,p])=>[n,[p.ch.length,...p.n]]))])),tris:S.tris,shade:S.shade,open:S.open,draws:S.draws,plants:PL.L.length});
+const info=()=>({ready:S.ready,ms:S.ms,missing:S.missing,files:Object.fromEntries(Object.entries(S.F).map(([k,f])=>[k,Object.fromEntries(Object.entries(f.part).map(([n,p])=>[n,[p.N,...p.n]]))])),tris:S.tris,shade:S.shade,open:S.open,draws:S.draws,plants:PL.L.length});
 /* (for the tools: this file read again while the set is open takes over what the old one had loaded) */
-const adopt=o=>{const i=R.extra.indexOf(o.it);if(i>=0)R.extra.splice(i,1);S.F=o.F;S.ms=o.ms;S.missing=o.missing;S.trees=o.trees;{const k=o.kept();if(Array.isArray(k))[matT,pieT]=k;else({matT,pieT,matN,matD,pieN,pieD}=k);}G=R.G;landDrop(Object.values(o.P));programs();if(S.F['truck-body'])S.rig=rigs();hook();S.ready=true;return S;};
+const adopt=o=>{const i=R.extra.indexOf(o.it);if(i>=0)R.extra.splice(i,1);S.F=o.F;S.ms=o.ms;S.missing=o.missing;S.trees=o.trees;{const k=o.kept();if(Array.isArray(k))[matT,pieT]=k;else({matT,pieT,matN,matD,pieN,pieD}=k);}G=R.G;MD=gl.getExtension('WEBGL_multi_draw');landDrop(Object.values(o.P));programs();if(S.F['truck-body'])S.rig=rigs();hook();S.ready=true;return S;};
 return Object.defineProperties(Object.assign(S,{S,adopt,kept:()=>({matT,pieT,matN,matD,pieN,pieD}),load,want,bring,again,truckAt:rig,mirror,mine,palm,reed,torch,front,clods,cell,info,it,PL,programs,VIS}),{now:{get:()=>now,configurable:true},P:{get:()=>P,configurable:true}});
 })();
 SET.film={truck:true,plants:true};SET.load.push(MODELS.bring);

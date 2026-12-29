@@ -19,6 +19,29 @@ vec3 gdSky(vec3 N,vec4 c){vec3 b=normalize(N+vec3(c.x*2.-1.,0.,c.y*2.-1.)*1.3);r
 /* a grain with a flat face: one at most in a cell of 1/f metres, leaning its own way, bright only when it throws the sun into the lens. A point, never wider than a dot of the film */
 float gdGlint(vec2 X,float f,vec3 n0,vec3 h,float lean,float fp){vec2 p=X*f,c=floor(p),q=vec2(h12(c+.5),h12(c.yx+71.3));float s=smoothstep(.9950,.9995,dot(normalize(n0+vec3(q.x-.5,0.,q.y-.5)*lean),h));if(s<=0.)return 0.;
   vec2 o=(p-c-.25-.5*vec2(h12(c+9.1),h12(c.yx+33.7)))/f;float r=max(.00024,fp*.60);return s*exp(-dot(o,o)/(r*r))*.00024/r;}
+//@ONCE
+/* ground seen at a slant: a dot of the picture lies on it as a long thin strip, and the card would look up to sixteen times along the strip. Here it looks once, somewhere along it, by dice that go all the way round
+   in the many pictures that make one: together they have looked everywhere. All the pictures of the soil are asked at the same spot, as an eye would */
+float gJ=.5;
+vec2 strip(vec2 a,vec2 b,float n,out float l){float A=dot(a,a),B=dot(b,b),h=max(A,B);l=.5*log2(max(max(min(A,B),h/256.)*n*n,1e-12));return (A>B?a:b)*(gJ-.5);}
+vec4 once(highp sampler2DArray T,vec3 u,vec2 a,vec2 b){float l;vec2 d=strip(a,b,float(textureSize(T,0).x),l);return textureLod(T,vec3(u.xy+d,u.z),l);}
+vec4 once(sampler2D T,vec2 u){float l;vec2 d=strip(dFdx(u),dFdy(u),float(textureSize(T,0).x),l);return textureLod(T,u+d,l);}
+#define textureGrad once
+//@KEPT
+uniform vec4 uKp;uniform vec3 uKpT;uniform mat4 uKpM;uniform sampler2D uKpC,uKpN;uniform highp sampler2D uKpD;
+//@KEEP
+  if(uFrame<0)gJ=ign(gl_FragCoord.xy,uFrame+9);
+  /* the many pictures that make one follow each other by a hair's breadth. So in each of them only every other little block of dots is worked out, and the rest is taken from the one before, wherever that saw this
+     very spot of the ground. The blocks take turns (which is first is drawn by lot: in rows they would be a weave in dark water), and the dice, which go all the way round in the whole row of pictures, go round in every half of it as well: what comes out in the end is the same */
+  if(uKp.x>.5&&(int(fract(sin(dot(floor(gl_FragCoord.xy*vec2(.25,.5)),vec2(12.9898,78.233)))*43758.5453)*uKp.x)+int(uKp.y))%int(uKp.x)!=0){float no=1.;vec4 n=vec4(0.),c=n;ivec2 e=ivec2(uRes)-1;
+    #define KPW(p) (uKp.w/(texelFetch(uKpD,p,0).r*2.-1.+uKp.z))
+    #define KPS(n) ((floatBitsToUint(n.w)>>31)==1u)
+    /* (only the sheet writes a zero, or less, with a minus before it.) Is it a mirror there? Then not the water is looked for but what stands in it, as far below as it is far away: that lies still, or it goes along with the truck */
+    ivec2 p=ivec2(gl_FragCoord.xy);n=texelFetch(uKpN,p,0);if(KPS(n)&&n.w<-.16){vec3 v=vP-V*max(texelFetch(uKpC,p,0).a-KPW(p),0.),t=(uFLw*vec4(v.x,2.*vP.y-v.y,v.z,1.)).xyz-uFLa.xyz;if(dot(t,t)<uFLa.w*uFLa.w)v-=uKpT;
+      vec4 k=uKpM*vec4(v,1.);p=ivec2((k.xy/k.w*.5+.5)*uRes);if(k.w>.05&&p.x>=0&&p.y>=0&&p.x<=e.x&&p.y<=e.y){n=texelFetch(uKpN,p,0);if(KPS(n)&&n.w<-.12&&abs(KPW(p)-vCur.w)<.06*vCur.w)no=0.;}}
+    else{vec4 k=uKpM*vec4(vP,1.);p=ivec2((k.xy/k.w*.5+.5)*uRes);if(k.w>.05&&p.x>=0&&p.y>=0&&p.x<=e.x&&p.y<=e.y){n=texelFetch(uKpN,p,0);if(KPS(n)&&n.w>-.05&&abs(KPW(p)-k.w)<.004*dist+dist*3./(uProj[1][1]*uRes.y*max(V.y,.02)))no=0.;}}
+    float a=no+abs(dFdx(no));a+=abs(dFdy(a));if(a==0.){oCol=texelFetch(uKpC,p,0);oNrm=n;oVel=(vCur.xy/vCur.w-vPrev.xy/vPrev.w)*.5;
+      if(n.w<-.12){vec4 v=vec4(vP-V*max(oCol.a-vCur.w,0.),1.),a=uVPnj*v,b=uPrevVP*v;if(a.w>.1&&b.w>.1)oVel=(a.xy/a.w-b.xy/b.w)*.5;}return;}}
 //@HIT
   /* (over an edge the next dot is far away: a dot never counts as wider than it is on level ground, or the edges get dark points of the farthest mip, and of water) */
   if(uGdK.y>.5&&dist<30.){float k=min(1.,dist*3./(uProj[1][1]*uRes.y*max(V.y,.05))/max(max(length(dx),length(dy)),1e-9));dx*=k;dy*=k;}
@@ -32,10 +55,23 @@ float gdUp=0.;
 //@SUN
 /* how much of the sun a place sees over the ground that stands between: the highest edge on the way there against the disc, so a shadow is as sharp as what throws it is near. Worked out once with the plate, not looked for with a dice
    in each sub picture: that left a comb of dots along every edge */
-in vec2 vT;out vec4 o;uniform highp sampler2DArray uGdA;uniform vec4 uGdO[4],uGdM[4],uGo,uSu;uniform float uGl;/* uSu: the way to the sun over the ground, how high it stands, half its disc (angles) */
+/*=FAR=*/
+/* (what is farther than 40 dots is looked at with dots of four and more: that part is worked out for every fourth dot only, FAR, with how high it stands, how near it is and seen from how high up) */
+in vec2 vT;out vec4 o;uniform highp sampler2DArray uGdA,uGdF;uniform vec4 uGdO[4],uGdM[4],uGo,uSu;uniform float uGl;/* uSu: the way to the sun over the ground, how high it stands, half its disc (angles) */
 float win(int l,vec2 X){vec2 a=abs(X-uGdM[l].xy);return max(a.x,a.y)/uGdM[l].z;}
-void main(){vec2 X=uGo.xy+vT*uGo.z;int l=int(uGl);vec4 a=texelFetch(uGdA,ivec3(gl_FragCoord.xy,l),0);if(a.w<.01){o=vec4(1.);return;}float h=-9.,q=1.3*uGo.w,tn=tan(max(uSu.z-uSu.w,.01)),top=tan(min(uSu.z+uSu.w,1.5));
-  for(int i=0;i<44;i++){if(q*tn>.34||h>top)break;vec2 p=X+uSu.xy*q;while(l<3&&win(l,p)>.95)l++;if(win(l,p)>.97)break;vec4 b=textureLod(uGdA,vec3((p-uGdO[l].xy)*uGdO[l].z,l),floor(max(log2(q*.11/uGdO[l].w),0.)+.5));if(b.w>.04)h=max(h,(b.x-a.x-.12*uGo.w)/q);q*=1.21;}
+void main(){vec2 X=uGo.xy+vT*uGo.z;int l=int(uGl);float h=-9.,qh=0.,q=1.3*uGo.w;int i=0,n=44;
+  #ifdef FAR
+  vec4 a=textureLod(uGdA,vec3(vT,l),2.),f;if(a.w<.01){o=vec4(0.);return;}i=18;q*=30.9127;
+  #else
+  vec4 a=texelFetch(uGdA,ivec3(gl_FragCoord.xy,l),0),f=textureLod(uGdF,vec3(vT,l),0.);if(a.w<.01){o=vec4(1.);return;}if(f.w>.2)n=18;
+  #endif
+  float tn=tan(max(uSu.z-uSu.w,.01)),top=tan(min(uSu.z+uSu.w,1.5));
+  for(;i<n;i++){if(q*tn>.34||h>top)break;vec2 p=X+uSu.xy*q;while(l<3&&win(l,p)>.95)l++;if(win(l,p)>.97)break;vec4 b=textureLod(uGdA,vec3((p-uGdO[l].xy)*uGdO[l].z,l),floor(max(log2(q*.11/uGdO[l].w),0.)+.5));if(b.w>.04){float e=(b.x-a.x-.12*uGo.w)/q;if(e>h){h=e;qh=1./q;}}q*=1.21;}
+  #ifdef FAR
+  o=vec4(max(h,-.3),qh,a.x,1.);return;
+  #else
+  if(n==18){f/=f.w;h=max(h,f.x+(f.z-a.x)*f.y);}
+  #endif
   o=vec4(smoothstep(-1.,1.,(uSu.z-atan(h))/uSu.w));}
 //@DICE
 /* how wide a dot of the film is at X, and towards the rim of a plate as wide as the next one's dots: every detail fades by this one number, so that no plate ends with its detail (src/ground.js: place) */

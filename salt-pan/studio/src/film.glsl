@@ -7,6 +7,9 @@
 layout(location=0) in vec3 aPos;layout(location=1) in vec2 aMV;layout(location=2) in vec2 aOct;layout(location=3) in vec2 aUV;layout(location=4) in vec2 aAE;
 uniform mat4 uVP,uM;uniform vec3 uBo,uBs;uniform int uHow;uniform vec4 uA,uB,uC,uD,uW;uniform ivec4 uRow;
 uniform highp sampler2D uMat,uPie;
+#ifdef NUMBER
+layout(location=5) in float aPc;uniform int uFirst;flat out int vId;   /* which piece of its part a corner belongs to: only its number is written */
+#endif
 #ifndef DEPTH
 /* (few numbers go along with a corner: with millions of triangles they are what costs. The rest is worked out dot by dot) */
 out vec3 vP;out vec3 vN;out vec3 vL;out vec2 vUV;out vec2 vAE;flat out vec2 vI;
@@ -53,6 +56,9 @@ void main(){
   vec3 p=uBo+aPos*uBs,n=oct(aOct);vec4 w=uM*vec4(form(p,n,uA,uB,uW),1.);
 #ifdef DEPTH
   if(uHow==3)w.xyz=press(w.xyz,n,uA,uB);gl_Position=uVP*w;
+#ifdef NUMBER
+  vId=uFirst+int(aPc+.5);
+#endif
 #else
   n=mat3(uM)*n;if(uHow==3)w.xyz=press(w.xyz,n,uA,uB);
   vP=w.xyz;vN=n;vL=p;vUV=aUV;vAE=aAE;vI=vec2(float(uRow.x)+aMV.x,aMV.y/255.);gl_Position=uVP*w;

@@ -21,6 +21,7 @@ def apply(r,S):
     r("mx[1]=ho+(isl?16:1.2);if(F&&","mx[1]=ho+(isl?16:1.2);if(s<=4)GROUND.box(x+s/2,z+s/2,s,mn,mx);if(F&&")
     r("uPt[2]=o;S.squares=pick(frustum(toWorld(U.uVP)),[c.eye[0],c.eye[1]-ho,c.eye[2]],[t.p[0],t.p[2]],o,q.K,q.fin,12000,ho);","uPt[2]=o;GROUND.sees(true);S.squares=pick(frustum(toWorld(U.uVP)),[c.eye[0],c.eye[1]-ho,c.eye[2]],[t.p[0],t.p[2]],o,q.K,GROUND.live()?GROUND.fin:q.fin,12000,ho);GROUND.sees(false);")
     r("uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});}","uMir:mT||blank,uMat:mat,uIsl:FLATS.islT||blank});GROUND.give(P,P===S.P);}")
+    r("uniforms(S.P,U,texs,q.K);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw();","uniforms(S.P,U,texs,q.K);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);draw();GROUND.keep(R);")
     r("lv,lap,pick,pics:","give:uniforms1,nums:()=>({uPl,uPw,uPq,uPf,uPi}),texts:()=>({GL,GLL}),lv,lap,pick,pics:")
     r("function draw(){gl.bindVertexArray(vao);","const uniforms1=(P,U,texs)=>uniforms(P,U,texs,34);\nfunction draw(){gl.bindVertexArray(vao);")
     # ---- the same moment, the same sky: a take asked for a new sky picture by the hour it had last asked for itself. If the clock had hung another one since (another hour chosen, a take
@@ -39,9 +40,10 @@ def apply(r,S):
         nonlocal L
         if L.count(a)!=1: raise SystemExit(f't6_ground, the painter: MISMATCH {L.count(a)} : {a[:160]!r}')
         L=L.replace(a,b)
-    q("//@COMMON\n/* a picture read without","//@COMMON\n"+part('MARCH')+"\n/* a picture read without")
-    q("in vec4 vN0;\n","in vec4 vN0;in float vDry;uniform vec2 uPc;\n")
-    q("vec2 X=vP.xz,wp=X+uPo,dx=dFdx(X),dy=dFdy(X);vec3 E=uCam-vP;float dist=length(E);vec3 V=E/dist;","vec2 X=vP.xz,dx=dFdx(X),dy=dFdy(X);vec3 E=uCam-vP;float dist=length(E);vec3 V=E/dist;\n"+part('HIT')+"\n  vec2 wp=X+uPo;")
+    q("//@COMMON\n/* a picture read without","//@COMMON\n"+part('ONCE')+"\n"+part('MARCH')+"\n/* a picture read without")
+    L=L.replace("texture(uNoi,","once(uNoi,")
+    q("in vec4 vN0;\n","in vec4 vN0;in float vDry;uniform vec2 uPc;\n"+part('KEPT')+"\n")
+    q("vec2 X=vP.xz,wp=X+uPo,dx=dFdx(X),dy=dFdy(X);vec3 E=uCam-vP;float dist=length(E);vec3 V=E/dist;","vec2 X=vP.xz,dx=dFdx(X),dy=dFdy(X);vec3 E=uCam-vP;float dist=length(E);vec3 V=E/dist;\n"+part('KEEP')+"\n"+part('HIT')+"\n  vec2 wp=X+uPo;")
     q("*dep0*(1.-smoothstep(.05,.5,fp));\n  cr=clamp(s0.w,0.,1.);","""*dep0*(1.-smoothstep(.05,.5,fp));
   float gw=0.,ew=0.,gf=dist*2./(uProj[1][1]*uRes.y);vec4 ga=vec4(0.),gb=ga,gc4=vec4(.5,.5,1.,0.);vec2 GX=X;vec4 gE=vec4(0.);
   if(uGdK.y>.5&&dist<70.){/* (through the water the line of sight is bent, and followed to where it meets the bed) */
