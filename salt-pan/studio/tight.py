@@ -38,7 +38,9 @@ def one(a):
         if unfold(x)!=raw:raise SystemExit(n+': does not come back the same')
         open(f+'xz','wb').write(lzma.compress(x,preset=6))
     else:
-        raw=unfold(lzma.open(f+'xz').read());open(f+'part','wb').write(gzip.compress(raw,1,mtime=0));os.replace(f+'part',f+'gz')
+        raw=unfold(lzma.open(f+'xz').read())
+        with open(f+'part','wb') as o:o.write(gzip.compress(raw,1,mtime=0))
+        os.replace(f+'part',f+'gz')
     return f'{n}: {os.path.getsize(f+"xz")/1e6:.1f} MB kept, {os.path.getsize(f+"gz")/1e6:.1f} MB for the set, {time.time()-t:.0f} s'
 if __name__=='__main__':
     what=sys.argv[1] if len(sys.argv)>1 else '';fr={'pack':'gz','unpack':'xz'}.get(what)

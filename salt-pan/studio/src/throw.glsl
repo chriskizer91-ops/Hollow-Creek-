@@ -51,7 +51,7 @@ vec2 s=(vec2(px)+.5)/uPix*2.-1.;vec4 a=uInv*vec4(s,-1.,1.),b=uInv*vec4(s,1.,1.);
 //@LAYF
 in vec2 vT;out vec4 o;uniform sampler2D uHz,uHzD;uniform ivec2 uSh;uniform mat4 uInv;uniform float uCast;
 /* the plume's own shadow on what stands or lies beyond it: how much light is left where the way to the sun enters the block */
-float plumeSh(ivec2 p,float d){if(d>=1.||uCast<=0.)return 0.;vec4 a=uInv*vec4((vec2(p)+.5)/uPix*2.-1.,d*2.-1.,1.);vec3 P=a.xyz/a.w,S=uSunDir,n=normalize(cross(dFdx(P),dFdy(P)));float nl=abs(dot(n,S))*step(0.,dot(n,S)*dot(n,uCam-P));if(nl<.02)return 0.;
+float plumeSh(ivec2 p,float d){/* (the slope first: it needs all four dots of a block, whatever stands there) */vec4 a=uInv*vec4((vec2(p)+.5)/uPix*2.-1.,d*2.-1.,1.);vec3 P=a.xyz/a.w,S=uSunDir,n=cross(dFdx(P),dFdy(P));if(d>=1.||uCast<=0.)return 0.;n=normalize(n);float nl=abs(dot(n,S))*step(0.,dot(n,S)*dot(n,uCam-P));if(!(nl>=.02))return 0.;
   vec3 iD=1./(S+vec3(equal(S,vec3(0.)))*1e-6),t1=(uVo-P)*iD,t2=(uVo+1./uVs-P)*iD,lo=min(t1,t2),hi=max(t1,t2);float e=max(max(lo.x,lo.y),max(lo.z,0.)),f=min(min(hi.x,hi.y),hi.z);if(f<=e+.02)return 0.;float z=textureLod(uVol,(P+S*(e+.12)-uVo)*uVs,0.).z,k=(1.-z*z)*smoothstep(.02,.25,nl);if(k<.01)return 0.;return k*sunIn(P)*uCast*(P.y<uTh.w+.03?.35:1.);}
 /* it was made at half the size: a dot takes it from that neighbour that lies as far off as it does itself */
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),q=(p-uSh)/2,z=textureSize(uHz,0)-1;float d=texelFetch(uDepth,p,0).r,l=d>=1.?1e4:linz(d);vec2 f=fract(vec2(p-uSh)*.5);vec4 c=vec4(0.);float w=0.;for(int j=0;j<2;j++)for(int i=0;i<2;i++){ivec2 t=clamp(q+ivec2(i,j),ivec2(0),z);float e=abs(texelFetch(uHzD,t,0).r-l),k=(i==1?f.x:1.-f.x)*(j==1?f.y:1.-f.y)+.02;k*=1./(1e-3+e/(l*.02+.02)*e/(l*.02+.02)+.05);c+=texelFetch(uHz,t,0)*k;w+=k;}o=c/w;float s=plumeSh(p,d);o.a+=s*(1.-o.a);if(o.a<.0008)discard;}
@@ -98,7 +98,7 @@ void main(){vec2 p=(gl_PointCoord-.5)*(2.*(1.6263/sqrt(vS.w)+vS.z)+1.);float u=d
     /* (it flies on while the sub picture lasts: how long it stands before this dot, and one of the places it has then. So the sun's point in it draws a line, not a row of dots) */
     float R=-vZ.y,g=max(vS.z,.05),m=R*R-x*x;if(m<=0.)discard;m=sqrt(m);float a0=max(u-m,-g),a1=min(u+m,g);if(a1<=a0)discard;float ed=smoothstep(0.,1.4/R,1.-abs(x)/R)*(a1-a0)/(2.*g),lg=g/R,lo=log2(1.+lg*3.),di=fract(gl_FragCoord.x*.7549+gl_FragCoord.y*.5698+uTh.x*7919.);
     /* what is in it is drawn out as well. One place of the way for each dot, by dice, was a row of single bright dots, and red ones where a lamp stood far behind: so one that goes by its own width is looked at in four places */
-    vec3 C=vec3(0.);int N=lg>.4?4:1;for(int i=0;i<N;i++){float t=mix(a0,a1,(float(i)+di)/float(N));vec2 q=(p-vS.xy*t)/R;{float w=atan(q.y,q.x);q*=1.+.11*sin(w*2.+vC.r*91.+vZ.x*7.)+.06*sin(w*3.+vC.g*77.+vZ.x*13.);}float d=dot(q,q),b=min(sqrt(d),.998),e=2.*(asin(b)-asin(b*.752));vec3 D=vD.xyz,s=(uRt*q.x-uUp*q.y)/max(b,1e-3),v=normalize(D*cos(e)-s*sin(e)),n=normalize(s*b-D*sqrt(1.-b*b)),rf=reflect(D,n);
+    vec3 C=vec3(0.);int N=lg>.4?4:1;for(int i=0;i<N;i++){float t=mix(a0,a1,(float(i)+di)/float(N));vec2 q=(p-vS.xy*t)/R;{float w=atan(q.y,q.x+1e-12);q*=1.+.11*sin(w*2.+vC.r*91.+vZ.x*7.)+.06*sin(w*3.+vC.g*77.+vZ.x*13.);}float d=dot(q,q),b=min(sqrt(d),.998),e=2.*(asin(b)-asin(b*.752));vec3 D=vD.xyz,s=(uRt*q.x-uUp*q.y)/max(b,1e-3),v=normalize(D*cos(e)-s*sin(e)),n=normalize(s*b-D*sqrt(1.-b*b)),rf=reflect(D,n);
     float f=.02+.98*pow(1.-sqrt(1.-b*b),5.),sn=sunIn(uCam+D*vZ.x);vec3 c=seen(v,min(2.2+lo,6.))*(1.-f)+seen(rf,min(3.5+lo,6.))*f;c+=uSunCol*sn*(glint(v,.55/R+.25*min(lg,3.),45.)+glint(rf,1.3/R+.25*min(lg,3.),8.));C+=c/float(N);}
     C=mix(C,vC.rgb,.05+.85*min(vD.w*1.3,1.));float k=vC.a*ed;o=vec4(C*k,k);return;}
 #endif
@@ -152,6 +152,6 @@ layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;flat out vec4 vL;fla
 void main(){gl_Position=vec4(a0.xy*2.-1.,0.,1.);gl_PointSize=min(a0.z*uPix.y*2.4*a0.w,250.);vL=vec4(a0.xy,a0.z*uPix.y,a0.w);vK=a1.xy;}
 //@LENSF
 flat in vec4 vL;flat in vec2 vK;out vec4 o;uniform sampler2D uHz;
-void main(){vec2 p=(gl_PointCoord-.5)*vec2(1.,-1.)*2.4*vL.w;p.y/=mix(1.,vL.w,step(0.,p.y)*.8+.2);float w=atan(p.y,p.x),d=length(p)/(1.+.10*sin(w*2.+vK.y*40.)+.06*sin(w*3.+vK.y*91.)),k=(1.-smoothstep(.66,1.08,d))*vK.x;if(k<.004)discard;
+void main(){vec2 p=(gl_PointCoord-.5)*vec2(1.,-1.)*2.4*vL.w;p.y/=mix(1.,vL.w,step(0.,p.y)*.8+.2);float w=atan(p.y,p.x+1e-12),d=length(p)/(1.+.10*sin(w*2.+vK.y*40.)+.06*sin(w*3.+vK.y*91.)),k=(1.-smoothstep(.66,1.08,d))*vK.x;if(k<.004)discard;
   /* (they lie far before the sharp distance: soft at the edge, and what they show is soft as well) */
   vec2 q=vec2(vL.x,vL.y)-p*vL.z/uPix*mix(5.,9.,d)-p*vec2(.05,.09);vec3 c=textureLod(uHz,clamp(q,.002,.998),2.6).rgb;c*=mix(1.12,.62,smoothstep(.45,1.,d));k*=.90;o=vec4(c*k,k);}

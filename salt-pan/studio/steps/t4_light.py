@@ -45,7 +45,7 @@ def apply(r,S):
       if(l<=1.5*uFLx.x||texelFetch(uNrm,q,0).w<0.||texelFetch(uDepth,q,0).r>=1.)continue;k+=1.;e+=a*((min(l,uFLx.y)-flKeep(l))/l);}
     if(k>0.){l=max(max(c.r,c.g),c.b);c=mix(c*(l>1.5*uFLx.x?flKeep(l)/l:1.)+e/9.,c,smoothstep(3.5,6.5,k));}}
 """)
-    r("vec4 q=texture(uSrc,vT);vec3 c=min(q.rgb,vec3(3e4));float g=gain();oS=vec4(c,1.)*uW;","""vec4 q=texture(uSrc,vT);vec3 c=min(q.rgb,vec3(3e4));float g=gain();if(q.a>.02){vec3 e=vec3(0.);ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(uSrc,0)-1;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec4 n=texelFetch(uSrc,clamp(p+ivec2(i,j),ivec2(0),z),0);n.rgb=min(n.rgb,vec3(3e4));e+=(n.rgb-cap(n.rgb,g,1.5))*min(n.a*2.,1.);}c+=e/9.-(c-cap(c,g,1.5))*min(q.a*2.,1.);}oS=vec4(c,1.)*uW;""")
+    r("vec4 q=texture(uSrc,vT);vec3 c=min(sound(q.rgb),vec3(3e4));float g=gain();oS=vec4(c,1.)*uW;","""vec4 q=texture(uSrc,vT);vec3 c=min(sound(q.rgb),vec3(3e4));float g=gain();if(q.a>.02){vec3 e=vec3(0.);ivec2 p=ivec2(gl_FragCoord.xy),z=textureSize(uSrc,0)-1;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec4 n=texelFetch(uSrc,clamp(p+ivec2(i,j),ivec2(0),z),0);n.rgb=min(sound(n.rgb),vec3(3e4));e+=(n.rgb-cap(n.rgb,g,1.5))*min(n.a*2.,1.);}c+=e/9.-(c-cap(c,g,1.5))*min(q.a*2.,1.);}oS=vec4(c,1.)*uW;""")
     r("o=vec4(texture(uS,vT).rgb,1.);oV=vec4(toLight(texture(uL,vT).rgb,gain())+texture(uM,vT).rgb,1.);","o=vec4(max(texture(uS,vT).rgb,0.),1.);oV=vec4(max(toLight(texture(uL,vT).rgb,gain())+texture(uM,vT).rgb,0.),1.);")
     r("vec3 l=toLook(c+b.rgb,g);","vec3 l=toLook(max(c+b.rgb,0.),g);")
     # ---- the renderer: the light before anything looks at it, the small pictures after its shadow maps, the eye held

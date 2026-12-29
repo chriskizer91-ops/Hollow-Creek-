@@ -2,30 +2,47 @@
 Reads show.json (written by make.js from the film's own F.show): title{text,a,b,out}, credit{text,a,b}, lines[], silences[[a,b]], fade[a,b], mix[[second,length]], bar.
 In a silence the black bars close in; on the drop they are open again.
 --strip   only a sheet of small pictures out of what is there so far, strip.jpg: 96 moments at even distances, dark where nothing is drawn yet. Safe while the film is being drawn"""
-import sys,os,json,subprocess,argparse,threading
+import sys,os,json,subprocess,argparse,threading,shutil,time
 from multiprocessing import Pool
 import numpy as np
-from PIL import Image,ImageDraw,ImageFont
+from PIL import Image,ImageDraw,ImageFont,features
 P=argparse.ArgumentParser();P.add_argument('dir');P.add_argument('song',nargs='?');P.add_argument('--phone',action='store_true');P.add_argument('--part');P.add_argument('--crf',type=int,default=17);P.add_argument('--name');P.add_argument('--strip',action='store_true')
-HERE=os.path.dirname(os.path.abspath(__file__));FPS=30      # (as show.json says)
+HERE=os.path.dirname(os.path.abspath(__file__))
 ss=lambda a,b,x:(lambda t:t*t*(3-2*t))(min(1,max(0,(x-a)/(b-a))))
 def face(weight,size):
-    """a broad modern letter if this machine has one, else Lantern's own"""
-    for n in (f'/usr/share/fonts/opentype/inter/InterDisplay-{weight}.otf',f'/usr/share/fonts/truetype/inter/InterDisplay-{weight}.ttf'):
+    """a broad modern letter: the set's own (fonts/, so that a title looks the same on every computer), else this machine's, else Lantern's"""
+    for n in (f'{HERE}/fonts/InterDisplay-{weight}.otf',f'/usr/share/fonts/opentype/inter/InterDisplay-{weight}.otf',f'/usr/share/fonts/truetype/inter/InterDisplay-{weight}.ttf'):
         if os.path.exists(n):return ImageFont.truetype(n,size)
     for f,k in (('/home/user/lantern-engine/data/fonts/cg600.ttf',1.25),(f'{HERE}/../../../lantern-engine/data/fonts/cg600.ttf',1.25),('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',.9)):
         if os.path.exists(f):return ImageFont.truetype(f,int(size*k))
-    sys.exit('no letter to write with: apt-get install -y fonts-inter')
+    if weight!='SemiBold':return face('SemiBold',size)
+    sys.exit('no letter to write with: the folder fonts/ beside finish.py is missing')
+def tool():
+    """ffmpeg: the one of this computer, else the one that comes with the Python package imageio-ffmpeg"""
+    f=shutil.which('ffmpeg')
+    if f:return f
+    try:
+        import imageio_ffmpeg;return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:sys.exit(f'ffmpeg is missing. Get it with:  "{sys.executable}" -m pip install imageio-ffmpeg')
+def swap(a,b):
+    """a takes the place of b. On Windows that is refused as long as another program has b open"""
+    for i in range(20):
+        try:os.replace(a,b);return b
+        except PermissionError:time.sleep(.25)
+    print(f'{b} is open in another program (a film player?) and cannot be replaced. The new one lies beside it: {a}');return a
+def broad(f,c):
+    """how broad a letter is, to 1/64 of a dot. (without raqm, which Pillow does not have on Windows, only whole dots are told: then it is measured 64 times as large, which comes to the very same)"""
+    return f.getlength(c) if features.check('raqm') else round(f.font_variant(size=f.size*64).getlength(c))/64
 G={}
-def setup(d,show,W,H):
-    G.update(d=d,show=show,W=W,H=H);r=np.random.default_rng(5);g=r.normal(0,1,(H+256,W+256)).astype(np.float32);g=(g+np.roll(g,1,0)+np.roll(g,1,1)+np.roll(g,(1,1),(0,1)))/2;G['grain']=g
+def setup(d,show,W,H,fps):      # (each helper is a process of its own and is told everything here: on Windows it knows nothing of what was worked out below)
+    G.update(d=d,show=show,W=W,H=H,fps=fps);r=np.random.default_rng(5);g=r.normal(0,1,(H+256,W+256)).astype(np.float32);g=(g+np.roll(g,1,0)+np.roll(g,1,1)+np.roll(g,(1,1),(0,1)))/2;G['grain']=g
     G['letters']={}
 def letters(key,text,weight,size,track):
     """every letter as its own small picture, so that each can float by itself"""
     if key in G['letters']:return G['letters'][key]
     f=face(weight,size);x=0;o=[];pad=size//3
     for c in text:
-        w=f.getlength(c)
+        w=broad(f,c)
         if c!=' ':
             im=Image.new('L',(int(w)+2*pad,int(size*1.4)+2*pad));ImageDraw.Draw(im).text((pad,pad),c,font=f,fill=255);o.append((x+w/2,im))
         x+=w+size*track
@@ -58,7 +75,7 @@ def bars(T):
         if a-.05<T<b+.3:return ss(a-.05,min(a+1.1,b-.15),T)*(1-ss(b-.10,b+.02,T))
     return 0
 def one(i):
-    T=i/FPS;a=np.asarray(Image.open(f"{G['d']}/{i:05d}.png").convert('RGB'),np.float32).copy();H,W=a.shape[:2]
+    FPS=G['fps'];T=i/FPS;a=np.asarray(Image.open(f"{G['d']}/{i:05d}.png").convert('RGB'),np.float32).copy();H,W=a.shape[:2]
     for t0,l in G['show'].get('mix',[]):      # a soft cut: the last picture before it melts into the new shot
         c=int(np.ceil(t0*FPS-1e-6))
         if c<=i<c+l*FPS:k=(i-c+1)/(l*FPS+1);a=np.asarray(Image.open(f"{G['d']}/{c-1:05d}.png").convert('RGB'),np.float32)*(1-k)+a*k
@@ -70,7 +87,7 @@ def one(i):
         n=int(b);a[:n]=0;a[H-n:]=0;a[n]*=1-(b-n);a[H-1-n]*=1-(b-n)
     return np.clip(a+.5,0,255).astype(np.uint8).tobytes()
 def strip(d):
-    show=json.load(open(f'{d}/show.json'));f=show.get('fps',30);n=round(show['end']*f);k=max(1,-(-n//96));at=list(range(k//2,n,k));have=sum(os.path.exists(f'{d}/pictures/{i:05d}.png') for i in range(n));w=240;h=None;T=[]
+    show=json.load(open(f'{d}/show.json',encoding='utf8'));f=show.get('fps',30);n=round(show['end']*f);k=max(1,-(-n//96));at=list(range(k//2,n,k));have=sum(os.path.exists(f'{d}/pictures/{i:05d}.png') for i in range(n));w=240;h=None;T=[]
     for i in at:      # (one that is missing may have a neighbour)
         g=next((j for j in sorted(range(i-k//2,min(n,i-k//2+k)),key=lambda j:abs(j-i)) if os.path.exists(f'{d}/pictures/{j:05d}.png')),None);m=None
         if g is not None:
@@ -84,19 +101,22 @@ def strip(d):
         if m:o.paste(m,(x,y))
         else:D.rectangle((x,y,x+w-1,y+h-1),fill=(26,26,30))
         D.text((x+5,y+3),f"{next((s[0] for s in show['shots'] if s[1]<=t<s[2]),'')} {t:.1f}",fill=(255,255,255) if m else (110,110,120),stroke_width=1,stroke_fill=(0,0,0))
-    o.save(f'{d}/strip.new.jpg',quality=88);os.replace(f'{d}/strip.new.jpg',f'{d}/strip.jpg');print(f'{have} of {n} pictures are there; look at {d}/strip.jpg')
+    o.save(f'{d}/strip.new.jpg',quality=88);print(f'{have} of {n} pictures are there; look at {swap(d+"/strip.new.jpg",d+"/strip.jpg")}')
 if __name__=='__main__':
+    for q in (sys.stdout,sys.stderr):
+        try:q.reconfigure(encoding='utf8',errors='replace')
+        except Exception:pass
     A=P.parse_args()
     if A.strip:strip(A.dir);sys.exit()
-    show=json.load(open(f'{A.dir}/show.json'));FPS=show.get('fps',30);d=f'{A.dir}/pictures';W,H=Image.open(f"{d}/{(round(float(A.part.split(':')[0])*FPS) if A.part else 0):05d}.png").size;n0,n1=0,round(show['end']*FPS)
+    ff=tool();show=json.load(open(f'{A.dir}/show.json',encoding='utf8'));FPS=show.get('fps',30);d=f'{A.dir}/pictures';W,H=Image.open(f"{d}/{(round(float(A.part.split(':')[0])*FPS) if A.part else 0):05d}.png").size;n0,n1=0,round(show['end']*FPS)
     if A.part:n0,n1=(round(float(x)*FPS) for x in A.part.split(':'))
     gone=[i for i in range(n0,n1) if not os.path.exists(f'{d}/{i:05d}.png')]
     if gone:sys.exit(f'{len(gone)} pictures are missing, the first is {gone[0]}')
     name=A.name or show['name'];out=f'{A.dir}/{name}.mp4';wav=f'{A.dir}/song.wav'
-    if A.song and (not os.path.exists(wav) or os.path.getmtime(wav)<os.path.getmtime(A.song)):subprocess.run(['ffmpeg','-v','error','-y','-i',A.song,'-ar','48000','-ac','2',wav],check=True)
+    if A.song and (not os.path.exists(wav) or os.path.getmtime(wav)<os.path.getmtime(A.song)):subprocess.run([ff,'-v','error','-y','-i',A.song,'-ar','48000','-ac','2',wav],check=True)
     x=['-c:v','libx264','-preset','medium','-crf',str(A.crf),'-maxrate','40M' if W>2000 else '20M','-bufsize','60M','-tune','film','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-g','60','-c:a','aac','-b:a','256k','-movflags','+faststart']
-    f=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-',*(['-ss',str(n0/FPS),'-t',str((n1-n0)/FPS),'-i',wav,'-map','0:v','-map','1:a'] if A.song else []),'-vf','scale=out_color_matrix=bt709:out_range=tv',*x,out+'.new.mp4'],stdin=subprocess.PIPE)
-    with Pool(os.cpu_count(),setup,(d,show,W,H)) as p:
+    f=subprocess.Popen([ff,'-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-',*(['-ss',str(n0/FPS),'-t',str((n1-n0)/FPS),'-i',wav,'-map','0:v','-map','1:a'] if A.song else []),'-vf','scale=out_color_matrix=bt709:out_range=tv',*x,out+'.new.mp4'],stdin=subprocess.PIPE)
+    with Pool(min(24,os.cpu_count() or 1),setup,(d,show,W,H,FPS)) as p:
         room=threading.Semaphore(48)      # pictures made but not yet taken by ffmpeg: 5 MB each, so never more than 48 of them wait
         def feed():
             for i in range(n0,n1):room.acquire();yield i
@@ -105,6 +125,6 @@ if __name__=='__main__':
             if k%300==0:print(f'{k}/{n1-n0}',flush=True)
     f.stdin.close()
     if f.wait():sys.exit('the film did not come together')
-    os.replace(out+'.new.mp4',out);print(out,round(os.path.getsize(out)/1e6,1),'MB')
+    out=swap(out+'.new.mp4',out);print(out,round(os.path.getsize(out)/1e6,1),'MB')
     if A.phone:
-        o=out.replace('.mp4',' (phone).mp4');subprocess.run(['ffmpeg','-v','error','-y','-i',out,'-vf','scale=1280:-2:flags=lanczos','-c:v','libx264','-preset','medium','-crf','25','-maxrate','4M','-bufsize','8M','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',o],check=True);print(o,round(os.path.getsize(o)/1e6,1),'MB')
+        o=f'{A.dir}/{name} (phone).mp4';subprocess.run([ff,'-v','error','-y','-i',out,'-vf','scale=1280:-2:flags=lanczos','-c:v','libx264','-preset','medium','-crf','25','-maxrate','4M','-bufsize','8M','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',o],check=True);print(o,round(os.path.getsize(o)/1e6,1),'MB')

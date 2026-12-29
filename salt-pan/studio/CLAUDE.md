@@ -14,6 +14,8 @@ python3 ../build/build.py --studio                                              
 ```
 Playwright with Chromium must be there. One worker takes about 6 GB at 1920 wide with the film's own models, 2 to 3 GB without them: on a computer with 16 GB two workers and nothing beside them.
 
+**On a Windows computer with an NVIDIA card** everything that differs stands in `machine.js`; the other programs are the same. `node laptop.js check` says what is missing and which card draws, `node laptop.js test` draws one picture of each shot of `first-light`, times it and lays it beside an older one (from `example/` in the folder above `salt-pan`, or `FILM_EXAMPLE=`). OpenGL or Vulkan has to do the drawing: Direct3D 11 gives a shader 16 textures and the ground needs 28. One worker on a card with 8 GB: a set takes about 4.7 of them. Python is called `python` there, ffmpeg comes with `pip install imageio-ffmpeg`. Tried on a stand-in Windows without a card only, until somebody writes the numbers of a real one here.
+
 What makes the picture, one line each:
 
 - **MODELS** (`src/models.js`, `src/film.glsl`, `steps/t5_models.py`): the film's truck, palms, reeds and what lies on the shore, read out of `models/*.spm.gz`. `SET.film={truck:true,plants:true}` switches them, `NO_MODELS=1` or `open({models:false})` leaves them out from the start (opens faster, for trying out a shot), `MODELS.S.missing` and `MODELS.S.err` must be empty.

@@ -15,16 +15,18 @@ const DOT=new Float32Array(4);let whole=false,on=false,cur=null,made=false,kept=
 /* ---------- the painting programs ---------- */
 const VS='out vec2 vT;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));vT=p;gl_Position=vec4(p*2.-1.,1.,1.);}';
 const LUM='float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}\n#define sat(x) clamp(x,0.,1.)\n';
-const SAME='in vec2 vT;out vec4 o;uniform sampler2D uCur;void main(){o=vec4(texture(uCur,vT).rgb,1.);}';
+/* (one broken number in one of the several pictures would stay in the sum for good, and the glow would carry it all over the picture. Told by its bits: a card may take it that there are none) */
+const SOUND='vec3 sound(vec3 c){return any(greaterThan(floatBitsToUint(c)&uvec3(0x7fffffffu),uvec3(0x7f800000u)))?vec3(0.):c;}\n';
+const SAME=SOUND+'in vec2 vT;out vec4 o;uniform sampler2D uCur;void main(){o=vec4(sound(texture(uCur,vT).rgb),1.);}';
 /* Light is added up twice. As light, for the glow and the eye. And for the picture itself: up to a third of white as light too (M), and what is brighter than that as it will look (L; a white that is ten times too bright is only white), or one dot in ten of a
    dazzling edge would be as white as ten in ten, and every bright edge a staircase. (It was twice white once. Before a morning sky a dot that saw it in 4 of 16 looked as bright as the sky, and every outline of the truck was half as wide as it should be, in steps.)
    But a lamp that runs through the picture leaves its light on the film, not its looks: what moves is added as light up to 12 times white.
    (So a light that comes from a little elsewhere in each of the several pictures adds up to exactly the soft light it stands for) */
 const LOOK2='uniform sampler2D uExpo;float gain(){return .6*max(texture(uExpo,vec2(.5)).r,1e-5);}vec3 toLook(vec3 c,float g){c*=g;return c/(1.+max(max(c.r,c.g),c.b));}vec3 toLight(vec3 c,float g){return c/(g*max(1.-max(max(c.r,c.g),c.b),5e-4));}\nvec3 cap(vec3 c,float g,float to){return c*min(1.,to/(g*max(max(max(c.r,c.g),c.b),1e-9)));}\n/* s: how much of it stands still */vec3 much(vec3 c,float g,float s){return cap(c,g,12.)*(1.-s)+cap(c,g,.3)*s;}vec3 rest(vec3 c,float g,float s){return toLook((c-cap(c,g,.3))*s,g);}\n';
-const ADD=LOOK2+'in vec2 vT;layout(location=0) out vec4 oS;layout(location=1) out vec4 oL;layout(location=2) out vec4 oM;uniform sampler2D uSrc;uniform float uW;void main(){vec4 q=texture(uSrc,vT);vec3 c=min(q.rgb,vec3(3e4));float g=gain();oS=vec4(c,1.)*uW;oL=vec4(rest(c,g,1.-q.a),1.)*uW;oM=vec4(much(c,g,1.-q.a),1.)*uW;}';
+const ADD=SOUND+LOOK2+'in vec2 vT;layout(location=0) out vec4 oS;layout(location=1) out vec4 oL;layout(location=2) out vec4 oM;uniform sampler2D uSrc;uniform float uW;void main(){vec4 q=texture(uSrc,vT);vec3 c=min(sound(q.rgb),vec3(3e4));float g=gain();oS=vec4(c,1.)*uW;oL=vec4(rest(c,g,1.-q.a),1.)*uW;oM=vec4(much(c,g,1.-q.a),1.)*uW;}';
 const SUM=LOOK2+'in vec2 vT;layout(location=0) out vec4 o;layout(location=1) out vec4 oV;uniform sampler2D uS,uL,uM;void main(){o=vec4(texture(uS,vT).rgb,1.);oV=vec4(toLight(texture(uL,vT).rgb,gain())+texture(uM,vT).rgb,1.);}';
 /* how wide a circle a dot is smeared into (its width in dots, + behind the sharp plane, - in front of it), and by that into which of the three heaps its light goes */
-const SORT=LUM+LOOK2+`in vec2 vT;layout(location=0) out vec4 oS;layout(location=1) out vec4 oF;layout(location=2) out vec4 oN;layout(location=3) out vec4 oC;layout(location=4) out vec4 oL;layout(location=5) out vec4 oM;
+const SORT=SOUND+LUM+LOOK2+`in vec2 vT;layout(location=0) out vec4 oS;layout(location=1) out vec4 oF;layout(location=2) out vec4 oN;layout(location=3) out vec4 oC;layout(location=4) out vec4 oL;layout(location=5) out vec4 oM;
 uniform sampler2D uSrc,uBits,uNrm,uCol;uniform highp sampler2D uDepth;uniform float uNear,uFar,uW,uEdge;uniform vec4 uLens;uniform float uDeep;uniform vec3 uFw,uRt,uUp,uA,uD;uniform float uLen;
 /* (a little depth behind the nearest part of the truck stays sharp) */
 float coc(float iz){float q=1.-uDeep*iz;if(q>0.)return q*uLens.y;q=1.-uLens.x*iz;return q<0.?max(q*uLens.z,-uLens.w):0.;}
@@ -36,7 +38,7 @@ float put(vec3 c,float w,float a){float t=smoothstep(.45,1.9,abs(a)*.5);vec4 q=v
 void main(){ivec2 s=textureSize(uDepth,0),p=ivec2(vT*vec2(s));float a=at(p,s),bk=back;
   /* (a single picture has its edges smoothed already: the dots along an edge hold some of both sides and stay with the sharp one) */
   if(uEdge>.5&&a>0.)for(int i=0;i<4;i++){float b=at(p+ivec2((i&1)*2-1,(i>>1)*2-1),s);if(b>=0.)a=min(a,b);}
-  oS=oF=oN=oC=oL=oM=vec4(0.);vec4 b=texture(uBits,vT);b.rgb=min(b.rgb,vec3(3e4));vec4 c4=texture(uSrc,vT);vec3 c=min(c4.rgb,vec3(3e4))*(1.-b.a);float k1=put(c*bk,(1.-b.a)*bk,abs(a)),k2=0.,g=gain();put(c*(1.-bk),(1.-b.a)*(1.-bk),-abs(a));
+  oS=oF=oN=oC=oL=oM=vec4(0.);vec4 b=texture(uBits,vT);b=vec4(min(sound(b.rgb),vec3(3e4)),sound(b.aaa).r);vec4 c4=texture(uSrc,vT);vec3 c=min(sound(c4.rgb),vec3(3e4))*(1.-b.a);float k1=put(c*bk,(1.-b.a)*bk,abs(a)),k2=0.,g=gain();put(c*(1.-bk),(1.-b.a)*(1.-bk),-abs(a));
   /* the spray has no depth of its own. It hangs along the way the truck has come: as far away as the place on that way that this dot looks closest past */
   if(b.a+lum(b.rgb)>0.){vec2 q=vT*2.-1.;vec3 d=normalize(uFw+uRt*q.x+uUp*q.y);float k=dot(d,uD),e=dot(uD,-uA),f=dot(d,-uA),x=clamp((e-k*f)/max(1.-k*k,1e-3),0.,uLen);k2=put(b.rgb,b.a,coc(1./max(dot(uA+uD*x,uFw),.6)));}
   /* how the sharp part will look, sparks and spray always as what moves */
