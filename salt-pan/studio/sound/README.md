@@ -15,6 +15,8 @@ python3 sound/see.py out/<film>/sound/mix.wav        # a picture of the sound. -
 python3 finish.py out/<film> out/<film>/sound/mix.wav --phone       # the film with its sound
 ```
 
+**The same drive never comes out twice.** The one "Salt and Sound" was made from is kept in `films/salt-sound.takes/`: copy it to `out/salt-sound/takes/` before `make.js`, and pictures and sound are those of the first time.
+
 Needs Node, and Python with numpy, scipy, soundfile and matplotlib (`check.py`, `see.py` only).
 
 After a shot's camera has been changed: `notes.js` and `mix.js` again. The sound goes by the lens.
