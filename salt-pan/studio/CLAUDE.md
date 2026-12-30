@@ -36,6 +36,8 @@ What makes the picture, one line each:
 
 Watch the whole film before you send it, also as a row of small pictures (`ffmpeg -vf fps=2,scale=320:-1,tile=8x6`).
 
+**A film without music: the sound of the drive itself.** `sound/` works out everything one would hear standing at the lens (engine, tyres, water, wind, small things) from the numbers of the drive, no recordings: `sound/README.md`. Example: `films/salt-sound.js`.
+
 ## What make.js keeps, and what it draws again
 
 - **It carries on where it was stopped**, also in the middle of a shot. A worker that crashes is replaced and its piece goes on; a picture at which three have fallen is left out and named at the end, the same command tries it again.
